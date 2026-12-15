@@ -33,7 +33,11 @@ jobs:
         run: dotnet build cardReader.slnx --configuration Release --no-restore
 
       - name: Testleri çalıştır
-        run: dotnet test cardReader.slnx --configuration Release --no-build --logger "console;verbosity=normal"
+        run: dotnet test cardReader.slnx --configuration Release --no-build --logger "console;verbosity=normal" --logger "trx"
+
+      - name: Başarısız testleri raporla
+        if: failure()
+        run: python3 .github/scripts/trx_annotations.py
 
   firmware:
     name: ESP32 firmware (derleme)
