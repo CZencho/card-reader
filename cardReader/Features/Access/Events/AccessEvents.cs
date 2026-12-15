@@ -8,7 +8,8 @@ namespace CardReaderAPI.Features.Access.Events
         string? UserName,
         bool Granted,
         string Reason,
-        DateTimeOffset TimeUtc);
+        DateTimeOffset TimeUtc,
+        string? DeviceName = null);
 
     // Olaya tepki vermek isteyen modüller bu arayüzü uygular ve
     // AddSingleton<IAccessEventHandler, ...>() ile kaydeder (ör. Telegram bildirimi).

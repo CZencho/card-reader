@@ -1,28 +1,41 @@
-// Denetim sayfası (users.html): kullanıcı ekleme, düzenleme, silme ve yeni kart yakalama
+// Denetim sayfası (users.html): kullanıcı ekleme, düzenleme, silme ve yeni kart yakalama.
+// Okutulan kayıtsız kartlar canlı akıştan gelir ve boş bir satıra yerleştirilir.
 import { api } from '../api.js';
 import { initAuth } from '../auth.js';
 import { escapeHtml } from '../format.js';
 import { createUserModal } from '../userModal.js';
-import { renderShell } from '../shell.js';
+import { renderShell, setLiveStatus } from '../shell.js';
+import { subscribeLive } from '../live.js';
 
 renderShell('users.html');
 
 const $ = (id) => document.getElementById(id);
-const POLL_MS = 3000;
 const UNKNOWN_CARD_REASON = 'Yetkisiz Kart';
 
 let allUsers = [];
-let allLogs = [];
-let seenLogs = new Set();
-let isInitialLoad = true;
-let pollTimer = null;
+let groups = [];
+let started = false;
 
 const userModal = createUserModal({
-    getLogs: () => allLogs,
     noLogsText: 'Henüz sistem kaydı bulunmuyor.',
+    onPhotoChanged: () => loadUsers(),
 });
 
 // ---- Kullanıcı listesi ----
+
+async function loadGroups() {
+    try {
+        groups = await api.getGroups();
+    } catch (err) {
+        if (err.status !== 401) console.error('Gruplar yüklenemedi:', err);
+    }
+}
+
+function groupOptions(selectedId) {
+    const options = ['<option value="">Genel</option>']
+        .concat(groups.map((g) => `<option value="${g.groupId}"${g.groupId === selectedId ? ' selected' : ''}>${escapeHtml(g.name)}</option>`));
+    return options.join('');
+}
 
 async function loadUsers() {
     try {
@@ -50,6 +63,7 @@ function renderUsersTable() {
             <td><input type="text" value="${uid}" class="uid-input"></td>
             <td style="text-align: center;"><input type="checkbox" class="active-input"${u.IsActive ? ' checked' : ''}></td>
             <td><input type="date" class="valid-until-input" value="${escapeHtml(u.ValidUntil || '')}"></td>
+            <td><select class="group-input">${groupOptions(u.GroupId)}</select></td>
             <td style="white-space: nowrap;">
                 <div style="display: flex; gap: 5px;">
                     <button style="background:#17a2b8;" data-action="inspect">İncele</button>
@@ -69,6 +83,7 @@ async function saveRow(row) {
         CardUid: row.querySelector('.uid-input').value,
         IsActive: row.querySelector('.active-input').checked,
         ValidUntil: row.querySelector('.valid-until-input').value || null,
+        GroupId: row.querySelector('.group-input').value ? Number(row.querySelector('.group-input').value) : null,
     };
     try {
         await api.updateUser(oldUid, updated);
@@ -174,30 +189,11 @@ async function addMultipleUsers() {
     }
 }
 
-// ---- Yeni kart yakalama ----
+// ---- Yeni kart yakalama (canlı akış) ----
 
-async function pollForNewCards() {
-    try {
-        const data = await api.getLogs();
-        allLogs = data;
-        if (data.length === 0) return;
-
-        const keyOf = (l) => `${l.cardUid}_${l.accessTime}`;
-
-        if (isInitialLoad) {
-            data.forEach((l) => seenLogs.add(keyOf(l)));
-            isInitialLoad = false;
-            return;
-        }
-
-        const newLogs = data.filter((l) => !seenLogs.has(keyOf(l)));
-        newLogs.forEach((l) => seenLogs.add(keyOf(l)));
-
-        newLogs.reverse()
-            .filter((l) => !l.isGranted && l.reason === UNKNOWN_CARD_REASON)
-            .forEach((l) => addNewCardRow(l.cardUid));
-    } catch (err) {
-        if (err.status !== 401) console.error('Arka plan log kontrolü hatası:', err);
+function onLiveEvent(event) {
+    if (!event.granted && event.reason === UNKNOWN_CARD_REASON) {
+        addNewCardRow(event.cardUid);
     }
 }
 
@@ -232,9 +228,12 @@ function bindEvents() {
 
 bindEvents();
 initAuth({
-    onAuthenticated: () => {
+    onAuthenticated: async () => {
+        await loadGroups();
         loadUsers();
-        pollForNewCards();
-        if (!pollTimer) pollTimer = setInterval(pollForNewCards, POLL_MS);
+        if (!started) {
+            started = true;
+            subscribeLive(onLiveEvent, setLiveStatus);
+        }
     },
 });

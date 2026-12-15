@@ -1,8 +1,8 @@
 // Ayarlar sayfası (settings.html): tatil günleri ve Telegram bildirim durumu
-import { api } from '../api.js';
+import { api, saveBlob } from '../api.js';
 import { initAuth } from '../auth.js';
 import { renderShell } from '../shell.js';
-import { escapeHtml, formatIsoDate } from '../format.js';
+import { escapeHtml, formatDateTime, formatIsoDate } from '../format.js';
 
 renderShell('settings.html');
 
@@ -70,6 +70,99 @@ async function sendTestMessage() {
     }
 }
 
+// ---- Yedekler ----
+
+function formatSize(bytes) {
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function loadBackups() {
+    try {
+        const backups = await api.getBackups();
+        $('backupsBody').innerHTML = backups.length === 0
+            ? '<tr><td colspan="3" class="empty">Henüz yedek yok.</td></tr>'
+            : backups.map((b) => `<tr>
+                    <td>${escapeHtml(b.name)}</td>
+                    <td>${formatSize(b.sizeBytes)}</td>
+                    <td>
+                        <button style="background: #17a2b8;" data-action="download" data-name="${escapeHtml(b.name)}">İndir</button>
+                        <button style="background: #dc3545;" data-action="restore" data-name="${escapeHtml(b.name)}">Geri Yükle</button>
+                    </td>
+                </tr>`).join('');
+    } catch (err) {
+        if (err.status !== 401) alert(err.message);
+    }
+}
+
+async function createBackup() {
+    const btn = $('createBackupBtn');
+    btn.disabled = true;
+    try {
+        const result = await api.createBackup();
+        alert(`Yedek alındı: ${result.name}`);
+        loadBackups();
+        loadAudit();
+    } catch (err) {
+        if (err.status !== 401) alert(err.message);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function onBackupClick(e) {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const name = btn.dataset.name;
+
+    try {
+        if (btn.dataset.action === 'download') {
+            saveBlob(await api.downloadBackup(name), name);
+        } else if (btn.dataset.action === 'restore') {
+            if (!confirm(`"${name}" geri yüklensin mi?\n\nBu yedekten sonraki tüm değişiklikler (kullanıcılar, kayıtlar) geri alınır. Mevcut durumun yedeği önce otomatik olarak alınır.`)) return;
+            const result = await api.restoreBackup(name);
+            alert(`Geri yükleme tamamlandı. Önceki durumun yedeği: ${result.safetyBackup}`);
+            loadBackups();
+            loadHolidays();
+            loadAudit();
+        }
+    } catch (err) {
+        if (err.status !== 401) alert(err.message);
+    }
+}
+
+// ---- İşlem geçmişi ----
+
+const AUDIT_PAGE_SIZE = 20;
+let auditPage = 1;
+let auditTotal = 0;
+
+async function loadAudit() {
+    try {
+        const result = await api.getAudit(auditPage, AUDIT_PAGE_SIZE);
+        auditTotal = result.total;
+        const pages = Math.ceil(auditTotal / AUDIT_PAGE_SIZE) || 1;
+        $('auditPageInfo').textContent = `${auditPage} / ${pages}`;
+        $('auditPrevBtn').disabled = auditPage <= 1;
+        $('auditNextBtn').disabled = auditPage >= pages;
+        $('auditBody').innerHTML = result.items.length === 0
+            ? '<tr><td colspan="4" class="empty">Kayıt yok.</td></tr>'
+            : result.items.map((a) => `<tr>
+                    <td>${escapeHtml(formatDateTime(a.timeUtc))}</td>
+                    <td><strong>${escapeHtml(a.action)}</strong></td>
+                    <td class="audit-details">${escapeHtml(a.details || '')}</td>
+                    <td>${escapeHtml(a.ip || '')}</td>
+                </tr>`).join('');
+    } catch (err) {
+        if (err.status !== 401) console.error(err);
+    }
+}
+
+$('createBackupBtn').addEventListener('click', createBackup);
+$('backupsBody').addEventListener('click', onBackupClick);
+$('auditPrevBtn').addEventListener('click', () => { if (auditPage > 1) { auditPage--; loadAudit(); } });
+$('auditNextBtn').addEventListener('click', () => { auditPage++; loadAudit(); });
+
 $('addHolidayBtn').addEventListener('click', addHoliday);
 $('holidayName').addEventListener('keydown', (e) => { if (e.key === 'Enter') addHoliday(); });
 $('holidaysBody').addEventListener('click', (e) => {
@@ -82,5 +175,7 @@ initAuth({
     onAuthenticated: () => {
         loadHolidays();
         loadTelegramStatus();
+        loadBackups();
+        loadAudit();
     },
 });

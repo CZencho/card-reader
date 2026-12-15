@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using CardReaderAPI.AppSettings;
+using CardReaderAPI.Features.Audit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -68,13 +69,15 @@ namespace CardReaderAPI.Features.Auth
         {
             var auth = app.MapGroup("/api/auth");
 
-            auth.MapPost("/login", (LoginRequest request, AuthService authService) =>
+            auth.MapPost("/login", (LoginRequest request, AuthService authService, AuditLog audit, HttpContext http) =>
             {
                 if (!authService.VerifyPin(request.Pin))
                 {
+                    audit.Record(http, "Hatalı şifre denemesi");
                     return Results.Json(new { message = "Hatalı şifre!" }, statusCode: StatusCodes.Status401Unauthorized);
                 }
 
+                audit.Record(http, "Panel girişi");
                 var issued = authService.IssueToken();
                 return Results.Ok(new { token = issued.Token, expiresAt = issued.ExpiresAt });
             })
@@ -102,7 +105,9 @@ namespace CardReaderAPI.Features.Auth
                 return Results.Ok(new { token = issued.Token, expiresAt = issued.ExpiresAt });
             })
             .RequireAuthorization()
-            .RequireRateLimiting(LoginRateLimitPolicy);
+            .RequireRateLimiting(LoginRateLimitPolicy)
+            .AddEndpointFilter<AuditFilter>()
+            .Audited("Yönetici şifresi değiştirildi", includeBody: false);
 
             return app;
         }

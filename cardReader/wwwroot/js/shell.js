@@ -5,6 +5,8 @@ const PAGES = [
     { href: 'index.html', title: 'Kayıtlar' },
     { href: 'users.html', title: 'Denetim' },
     { href: 'reports.html', title: 'Puantaj' },
+    { href: 'groups.html', title: 'Gruplar' },
+    { href: 'devices.html', title: 'Cihazlar' },
     { href: 'settings.html', title: 'Ayarlar' },
 ];
 
@@ -44,6 +46,7 @@ function navHtml(activeHref) {
         ${links}
         <a href="#" id="logoutLink" class="nav-action nav-logout">Çıkış Yap</a>
         <a href="#" id="changePinLink" class="nav-action nav-pin">Şifre Değiştir</a>
+        <span id="liveStatus" class="live-status" title="Canlı akış bağlantısı" hidden>● Canlı</span>
     </nav>`;
 }
 
@@ -51,4 +54,13 @@ function navHtml(activeHref) {
 export function renderShell(activeHref) {
     document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML + navHtml(activeHref));
     document.body.insertAdjacentHTML('beforeend', PIN_MODAL_HTML);
+}
+
+// Menüdeki canlı akış göstergesi (yalnızca canlı akış kullanan sayfalarda görünür)
+export function setLiveStatus(connected) {
+    const badge = document.getElementById('liveStatus');
+    if (!badge) return;
+    badge.hidden = false;
+    badge.classList.toggle('connected', connected);
+    badge.textContent = connected ? '● Canlı' : '○ Bağlanıyor';
 }

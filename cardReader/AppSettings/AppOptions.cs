@@ -8,6 +8,13 @@ namespace CardReaderAPI.AppSettings
 
         public TimeSpan WorkStart { get; set; } = new TimeSpan(10, 0, 0);
         public TimeSpan WorkEnd { get; set; } = new TimeSpan(4, 0, 0);
+
+        // Aynı yönde art arda geçişi engeller (giriş okuyucusunda iki giriş, çıkışta iki çıkış).
+        // Yalnızca yönü Giriş veya Çıkış olarak tanımlanmış cihazlarda çalışır.
+        public bool AntiPassback { get; set; }
+
+        // Son geçişten bu kadar saat sonra anti-passback sıfırlanır (çıkış okutmayı unutanlar için)
+        public int AntiPassbackResetHours { get; set; } = 12;
     }
 
     // Otomatik yedekleme ayarları (appsettings.json -> "Backup")
@@ -32,6 +39,21 @@ namespace CardReaderAPI.AppSettings
         public int TokenLifetimeHours { get; set; } = 12;
         public int LoginAttemptsPerMinute { get; set; } = 10;
         public int MinPinLength { get; set; } = 4;
+    }
+
+    // Kart okuyucu cihazlar (appsettings.json -> "Devices")
+    public sealed class DevicesOptions
+    {
+        public const string SectionName = "Devices";
+
+        // true: anahtarsız (eski firmware) istekler reddedilir. Tüm cihazlara anahtar girildikten sonra açılmalı.
+        public bool RequireKey { get; set; }
+
+        // true: cihazlar sunucuya ulaşamadığında kullanmak üzere yetkili kart listesini indirebilir
+        public bool OfflineWhitelist { get; set; } = true;
+
+        // Bundan eski çevrimdışı kayıtlar kabul edilmez
+        public int OfflineMaxAgeHours { get; set; } = 72;
     }
 
     // Telegram bildirimleri (appsettings.json -> "Telegram")

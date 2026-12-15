@@ -1,4 +1,5 @@
 using CardReaderAPI.Features.Access.Rules;
+using CardReaderAPI.Features.Audit;
 using CardReaderAPI.Infrastructure;
 
 namespace CardReaderAPI.Features.Holidays
@@ -105,10 +106,11 @@ namespace CardReaderAPI.Features.Holidays
 
                 holidays.Save(new Holiday(request.Date.Value, request.Name.Trim()));
                 return Results.Ok(new { success = true });
-            });
+            }).Audited("Tatil günü eklendi");
 
             api.MapDelete("/holidays/{date}", (DateOnly date, HolidayRepository holidays) =>
-                holidays.Delete(date) > 0 ? Results.Ok() : Results.NotFound());
+                holidays.Delete(date) > 0 ? Results.Ok() : Results.NotFound())
+                .Audited("Tatil günü silindi");
 
             return api;
         }

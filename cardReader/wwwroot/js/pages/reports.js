@@ -64,6 +64,23 @@ function render() {
             </tr>`).join('');
 }
 
+// Yalnızca yönü Giriş/Çıkış olan cihazlar varsa anlamlı; kimse yoksa bölüm gizlenir
+async function loadPresent() {
+    try {
+        const people = await api.getPresent();
+        $('presentSection').hidden = people.length === 0;
+        $('presentCount').textContent = people.length;
+        $('presentBody').innerHTML = people.map((p) => `<tr>
+                <td>${escapeHtml(p.name)}</td>
+                <td>${escapeHtml(p.cardUid)}</td>
+                <td>${formatTime(p.sinceUtc)}</td>
+                <td>${escapeHtml(p.deviceName || '-')}</td>
+            </tr>`).join('');
+    } catch (err) {
+        if (err.status !== 401) console.error(err);
+    }
+}
+
 function exportCsv() {
     if (!report || report.rows.length === 0) {
         alert('İndirilecek veri yok!');
@@ -91,4 +108,9 @@ $('loadReportBtn').addEventListener('click', loadReport);
 $('exportReportBtn').addEventListener('click', exportCsv);
 $('reportSearch').addEventListener('input', render);
 
-initAuth({ onAuthenticated: loadReport });
+initAuth({
+    onAuthenticated: () => {
+        loadReport();
+        loadPresent();
+    },
+});

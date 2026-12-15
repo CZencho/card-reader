@@ -20,6 +20,8 @@
         .empty { text-align: center; color: #777; }
         code { background: #f1f3f5; padding: 1px 5px; border-radius: 3px; }
         pre { background: #f1f3f5; padding: 12px; border-radius: 6px; overflow-x: auto; }
+        button:disabled { background: #aaa !important; cursor: not-allowed; }
+        .audit-details { color: #555; font-size: 13px; word-break: break-word; }
     </style>
 </head>
 <body>
@@ -49,6 +51,30 @@
   "ChatId": "Mesajların gideceği sohbet kimliği"
 }</pre>
             <button id="testTelegramBtn" style="background: #17a2b8;">Deneme Mesajı Gönder</button>
+        </section>
+
+        <section>
+            <h2>Yedekler</h2>
+            <p class="hint">Veritabanı her gece otomatik yedeklenir. Geri yükleme öncesinde mevcut durumun da yedeği alınır; yönetici şifresi değişmez.</p>
+            <button id="createBackupBtn" style="background: #007bff;">Şimdi Yedek Al</button>
+            <table>
+                <thead><tr><th>Yedek</th><th>Boyut</th><th style="width: 220px;"></th></tr></thead>
+                <tbody id="backupsBody"></tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2>İşlem Geçmişi</h2>
+            <p class="hint">Panel girişleri ve yönetim işlemleri (kullanıcı, grup, cihaz, tatil, yedek değişiklikleri).</p>
+            <table>
+                <thead><tr><th style="width: 170px;">Zaman</th><th>İşlem</th><th>Ayrıntı</th><th style="width: 120px;">IP</th></tr></thead>
+                <tbody id="auditBody"></tbody>
+            </table>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+                <button id="auditPrevBtn" style="background: #6c757d;">Önceki</button>
+                <span id="auditPageInfo" style="color: #555; font-weight: bold;">1 / 1</span>
+                <button id="auditNextBtn" style="background: #6c757d;">Sonraki</button>
+            </div>
         </section>
     </div>
 

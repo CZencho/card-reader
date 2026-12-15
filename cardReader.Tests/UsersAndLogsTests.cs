@@ -105,11 +105,11 @@ namespace CardReader.Tests
             File.WriteAllText(Path.Combine(app.BackupFolder, "backup_20200101_0300.db"), "eski");
             File.WriteAllText(Path.Combine(app.BackupFolder, "backup_20200102_0300.db"), "eski");
 
-            var backupService = app.Services.GetServices<IHostedService>().OfType<DatabaseBackupService>().Single();
-            var path = backupService.BackupNow();
+            var backupService = app.Services.GetRequiredService<DatabaseBackupService>();
+            var name = backupService.BackupNow();
 
-            Assert.NotNull(path);
-            Assert.True(File.Exists(path));
+            Assert.NotNull(name);
+            Assert.True(File.Exists(Path.Combine(app.BackupFolder, name)));
             var remaining = Directory.GetFiles(app.BackupFolder, "backup_*.db").Select(f => Path.GetFileName(f)).OrderBy(n => n).ToArray();
             Assert.Equal(2, remaining.Length);
             Assert.DoesNotContain("backup_20200101_0300.db", remaining);

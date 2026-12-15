@@ -34,8 +34,16 @@
             <input type="text" id="reportSearch" class="filter-input" placeholder="İsim veya UID Ara..." style="width: 180px;">
             <button id="exportReportBtn" style="background: #28a745; margin-left: auto;">Günlük Tablo (CSV)</button>
         </div>
-        <p class="hint">Tek okuyucu olduğu için <strong>giriş</strong> günün ilk onaylı okutması, <strong>çıkış</strong> son onaylı okutma olarak alınır. Gece yarısını aşan mesailerde gece okutmaları bir önceki güne yazılır.</p>
+        <p class="hint"><strong>Giriş</strong> günün ilk onaylı giriş okutması, <strong>çıkış</strong> son onaylı çıkış okutmasıdır; yönü tanımlanmamış (tek) okuyucularda her okutma ikisi de sayılır. Grubu olan kişilerde grubun saatleri kullanılır. Gece yarısını aşan mesailerde gece okutmaları bir önceki güne yazılır.</p>
         <p id="reportError"></p>
+
+        <div id="presentSection" hidden>
+            <h3>Şu An İçeride (<span id="presentCount">0</span>)</h3>
+            <table>
+                <thead><tr><th>Kişi</th><th>UID</th><th>Giriş Saati</th><th>Kapı / Cihaz</th></tr></thead>
+                <tbody id="presentBody"></tbody>
+            </table>
+        </div>
 
         <h3>Kişi Bazında Özet</h3>
         <table>

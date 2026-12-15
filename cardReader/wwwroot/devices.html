@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Cihazlar</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        .container { max-width: 1100px; }
+        .key-box { background: #fff3cd; border: 1px solid #ffeeba; border-radius: 8px; padding: 15px; margin-top: 15px; }
+        .key-box code { display: block; font-size: 18px; background: #fff; padding: 10px; border-radius: 4px; margin: 8px 0; user-select: all; word-break: break-all; }
+        .data-table input, .data-table select { padding: 5px; border: 1px solid #ccc; border-radius: 4px; }
+        .status-row { display: flex; gap: 20px; flex-wrap: wrap; margin: 10px 0 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2 class="page-title">Cihazlar ve Kapılar</h2>
+        <p class="hint">Her kart okuyucu burada bir cihaz olarak tanımlanır ve kendi anahtarını alır. Anahtar, cihazın kurulum sayfasındaki <strong>Cihaz anahtarı</strong> alanına girilir. Aynı kapı adına sahip cihazlar aynı kapıyı temsil eder (ör. bir giriş ve bir çıkış okuyucusu). Grupların kapı izinleri bu adlara göre çalışır.</p>
+
+        <div class="status-row">
+            <span>Anahtarsız cihazlar: <span id="requireKeyStatus" class="pill pill-gray">...</span></span>
+            <span>Çevrimdışı kart listesi: <span id="offlineStatus" class="pill pill-gray">...</span></span>
+        </div>
+
+        <div class="form-panel">
+            <input type="text" id="deviceName" class="form-input" placeholder="Cihaz adı (ör. Ana Kapı Giriş)" style="width: 220px;">
+            <input type="text" id="deviceDoor" class="form-input" placeholder="Kapı adı (ör. Ana Kapı)" list="doorNames" style="width: 180px;">
+            <datalist id="doorNames"></datalist>
+            <select id="deviceDirection" class="form-input">
+                <option value="Both">Giriş ve çıkış</option>
+                <option value="In">Yalnızca giriş</option>
+                <option value="Out">Yalnızca çıkış</option>
+            </select>
+            <button class="btn" id="addDeviceBtn">Cihaz Ekle</button>
+        </div>
+
+        <div id="keyBox" class="key-box" hidden>
+            <strong id="keyTitle">Cihaz anahtarı</strong>
+            <code id="keyValue"></code>
+            <span class="hint">Bu anahtarı şimdi kopyalayın; bir daha gösterilmez. Cihazın BOOT butonunu 3 saniye basılı tutup kurulum sayfasındaki <em>Cihaz anahtarı</em> alanına yapıştırın.</span>
+            <div style="margin-top: 10px;"><button class="btn btn-sm btn-teal" id="copyKeyBtn">Kopyala</button> <button class="btn btn-sm btn-gray" id="hideKeyBtn">Kapat</button></div>
+        </div>
+
+        <table class="data-table">
+            <thead><tr><th>Cihaz</th><th>Kapı</th><th>Yön</th><th>Son bağlantı</th><th style="width: 260px;"></th></tr></thead>
+            <tbody id="devicesBody"></tbody>
+        </table>
+    </div>
+
+    <script type="module" src="js/pages/devices.js"></script>
+</body>
+</html>

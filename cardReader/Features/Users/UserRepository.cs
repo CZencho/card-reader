@@ -3,13 +3,13 @@ using CardReaderAPI.Models;
 
 namespace CardReaderAPI.Features.Users
 {
-    public sealed record AccessUser(long UserId, string FirstName, string LastName, string CardUid, bool IsActive, DateOnly? ValidUntil)
+    public sealed record AccessUser(long UserId, string FirstName, string LastName, string CardUid, bool IsActive, DateOnly? ValidUntil, long? GroupId)
     {
         public string FullName => $"{FirstName} {LastName}";
     }
 
-    // Panele gönderilen kullanıcı satırı (JSON: firstName, lastName, cardUid, isActive, validUntil)
-    public sealed record UserListItem(string FirstName, string LastName, string CardUid, bool IsActive, DateOnly? ValidUntil);
+    // Panele gönderilen kullanıcı satırı (JSON: firstName, lastName, cardUid, isActive, validUntil, groupId, hasPhoto)
+    public sealed record UserListItem(string FirstName, string LastName, string CardUid, bool IsActive, DateOnly? ValidUntil, long? GroupId, bool HasPhoto);
 
     // Users tablosuna erişimin tek noktası
     public sealed class UserRepository
@@ -25,7 +25,7 @@ namespace CardReaderAPI.Features.Users
         {
             using var connection = _db.Open();
             using var cmd = connection.CreateCommand();
-            cmd.CommandText = "SELECT UserId, FirstName, LastName, CardUid, IsActive, ValidUntil FROM Users WHERE CardUid = @uid";
+            cmd.CommandText = "SELECT UserId, FirstName, LastName, CardUid, IsActive, ValidUntil, GroupId FROM Users WHERE CardUid = @uid";
             cmd.Parameters.AddWithValue("@uid", cardUid);
 
             using var reader = cmd.ExecuteReader();
@@ -37,7 +37,30 @@ namespace CardReaderAPI.Features.Users
                 reader.GetString(2),
                 reader.GetString(3),
                 reader.GetInt64(4) == 1,
-                DbValues.ReadDate(reader, 5));
+                DbValues.ReadDate(reader, 5),
+                DbValues.ReadNullableLong(reader, 6));
+        }
+
+        // Çevrimdışı beyaz liste için tüm aktif kullanıcılar
+        public List<AccessUser> GetActive()
+        {
+            var users = new List<AccessUser>();
+            using var connection = _db.Open();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT UserId, FirstName, LastName, CardUid, IsActive, ValidUntil, GroupId FROM Users WHERE IsActive = 1";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                users.Add(new AccessUser(
+                    reader.GetInt64(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    true,
+                    DbValues.ReadDate(reader, 5),
+                    DbValues.ReadNullableLong(reader, 6)));
+            }
+            return users;
         }
 
         public List<UserListItem> GetAll()
@@ -45,7 +68,10 @@ namespace CardReaderAPI.Features.Users
             var users = new List<UserListItem>();
             using var connection = _db.Open();
             using var cmd = connection.CreateCommand();
-            cmd.CommandText = "SELECT FirstName, LastName, CardUid, IsActive, ValidUntil FROM Users";
+            cmd.CommandText = @"
+                SELECT U.FirstName, U.LastName, U.CardUid, U.IsActive, U.ValidUntil, U.GroupId,
+                       EXISTS (SELECT 1 FROM UserPhotos P WHERE P.UserId = U.UserId)
+                FROM Users U";
 
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
@@ -55,7 +81,9 @@ namespace CardReaderAPI.Features.Users
                     reader.GetString(1),
                     reader.GetString(2),
                     reader.GetInt64(3) == 1,
-                    DbValues.ReadDate(reader, 4)));
+                    DbValues.ReadDate(reader, 4),
+                    DbValues.ReadNullableLong(reader, 5),
+                    reader.GetInt64(6) == 1));
             }
             return users;
         }
@@ -66,13 +94,14 @@ namespace CardReaderAPI.Features.Users
             using var connection = _db.Open();
             using var cmd = connection.CreateCommand();
             cmd.CommandText = @"
-                INSERT INTO Users (FirstName, LastName, CardUid, IsActive, ValidUntil)
-                VALUES (@firstName, @lastName, @uid, @active, @validUntil)";
+                INSERT INTO Users (FirstName, LastName, CardUid, IsActive, ValidUntil, GroupId)
+                VALUES (@firstName, @lastName, @uid, @active, @validUntil, @groupId)";
             cmd.Parameters.AddWithValue("@firstName", user.FirstName);
             cmd.Parameters.AddWithValue("@lastName", user.LastName);
             cmd.Parameters.AddWithValue("@uid", user.CardUid);
             cmd.Parameters.AddWithValue("@active", user.IsActive == false ? 0 : 1);
             cmd.Parameters.AddWithValue("@validUntil", DbValues.FromDate(user.ValidUntil));
+            cmd.Parameters.AddWithValue("@groupId", DbValues.OrNull(user.GroupId));
             cmd.ExecuteNonQuery();
         }
 
@@ -86,13 +115,15 @@ namespace CardReaderAPI.Features.Users
                     LastName = @ln,
                     CardUid = @newUid,
                     IsActive = COALESCE(@active, IsActive),
-                    ValidUntil = @validUntil
+                    ValidUntil = @validUntil,
+                    GroupId = @groupId
                 WHERE CardUid = @oldUid";
             cmd.Parameters.AddWithValue("@fn", user.FirstName);
             cmd.Parameters.AddWithValue("@ln", user.LastName);
             cmd.Parameters.AddWithValue("@newUid", user.CardUid);
             cmd.Parameters.AddWithValue("@active", user.IsActive is null ? (object)DBNull.Value : (user.IsActive.Value ? 1 : 0));
             cmd.Parameters.AddWithValue("@validUntil", DbValues.FromDate(user.ValidUntil));
+            cmd.Parameters.AddWithValue("@groupId", DbValues.OrNull(user.GroupId));
             cmd.Parameters.AddWithValue("@oldUid", oldUid);
             return cmd.ExecuteNonQuery();
         }
@@ -100,6 +131,13 @@ namespace CardReaderAPI.Features.Users
         public int DeleteByCardUid(string cardUid)
         {
             using var connection = _db.Open();
+
+            // Kullanıcının fotoğrafı da silinir
+            using var photo = connection.CreateCommand();
+            photo.CommandText = "DELETE FROM UserPhotos WHERE UserId IN (SELECT UserId FROM Users WHERE CardUid = @uid)";
+            photo.Parameters.AddWithValue("@uid", cardUid);
+            photo.ExecuteNonQuery();
+
             using var cmd = connection.CreateCommand();
             cmd.CommandText = "DELETE FROM Users WHERE CardUid = @uid";
             cmd.Parameters.AddWithValue("@uid", cardUid);

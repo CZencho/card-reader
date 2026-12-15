@@ -11,5 +11,8 @@ namespace CardReaderAPI.Models
 
         // Kartın son geçerli günü (dahil). Boşsa süresiz.
         public DateOnly? ValidUntil { get; set; }
+
+        // Kullanıcının grubu (grup saatleri ve kapı izinleri). Boşsa genel mesai saatleri geçerlidir.
+        public long? GroupId { get; set; }
     }
 }

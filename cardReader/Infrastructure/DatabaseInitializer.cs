@@ -40,6 +40,40 @@ namespace CardReaderAPI.Infrastructure
                     Date TEXT PRIMARY KEY,
                     Name TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS Devices (
+                    DeviceId INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Name TEXT NOT NULL,
+                    DoorName TEXT,
+                    Direction TEXT NOT NULL DEFAULT 'Both',
+                    KeyHash TEXT NOT NULL UNIQUE,
+                    CreatedUtc TEXT NOT NULL,
+                    LastSeenUtc TEXT
+                );
+
+                CREATE TABLE IF NOT EXISTS Groups (
+                    GroupId INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Name TEXT NOT NULL UNIQUE,
+                    WorkStart TEXT NOT NULL,
+                    WorkEnd TEXT NOT NULL,
+                    Days TEXT NOT NULL DEFAULT '1,2,3,4,5,6,7',
+                    Doors TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE IF NOT EXISTS UserPhotos (
+                    UserId INTEGER PRIMARY KEY,
+                    ContentType TEXT NOT NULL,
+                    Data BLOB NOT NULL,
+                    UpdatedUtc TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS AuditLogs (
+                    AuditId INTEGER PRIMARY KEY AUTOINCREMENT,
+                    TimeUtc TEXT NOT NULL,
+                    Action TEXT NOT NULL,
+                    Details TEXT,
+                    Ip TEXT
+                );
             ";
             command.ExecuteNonQuery();
 
@@ -51,9 +85,17 @@ namespace CardReaderAPI.Infrastructure
             AddColumnIfMissing(connection, "Users", "IsActive", "INTEGER NOT NULL DEFAULT 1");
             AddColumnIfMissing(connection, "Users", "ValidUntil", "TEXT");
 
+            // Kullanıcı grubu (grup bazlı saatler ve kapı izinleri)
+            AddColumnIfMissing(connection, "Users", "GroupId", "INTEGER");
+
+            // Okutmanın yapıldığı cihaz ve yönü (In / Out / Both)
+            AddColumnIfMissing(connection, "AccessLogs", "DeviceId", "INTEGER");
+            AddColumnIfMissing(connection, "AccessLogs", "Direction", "TEXT");
+
             command.CommandText = @"
                 CREATE INDEX IF NOT EXISTS IX_AccessLogs_AccessTime ON AccessLogs (AccessTime);
                 CREATE INDEX IF NOT EXISTS IX_AccessLogs_CardUid ON AccessLogs (CardUid);
+                CREATE INDEX IF NOT EXISTS IX_AccessLogs_UserId ON AccessLogs (UserId, AccessTime);
             ";
             command.ExecuteNonQuery();
 

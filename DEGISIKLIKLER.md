@@ -1,5 +1,35 @@
 # Değişiklikler
 
+## Sürüm 5: Cihazlar, gruplar, canlı panel, çevrimdışı mod
+
+Bu sürümde hem sunucu hem firmware değişiyor. Firmware'in yeni yeri: `cardReader/ESP-32/KartOkuyucu/KartOkuyucu.ino`.
+
+**Güvenlik ve cihazlar**
+- Her okuyucu panelden (*Cihazlar*) eklenir ve kendi anahtarını alır. Anahtar cihazın kurulum sayfasına girilir, her istekte `X-Device-Key` başlığıyla gönderilir. Sunucuda yalnızca özeti tutulur.
+- Geçiş dönemi için anahtarsız istekler varsayılan olarak hâlâ kabul edilir. Tüm cihazlara anahtar girdikten sonra `Devices:RequireKey = true` yap.
+- Yanlış anahtarla gelen istek her zaman reddedilir (401) ve loga yazılmaz.
+
+**Kapılar, yönler, gruplar**
+- Cihazlara kapı adı ve yön (giriş / çıkış / ikisi) verilir. Loglarda hangi cihazdan okutulduğu görünür.
+- *Gruplar* sayfası: gruba özel mesai saatleri, çalışma günleri ve girilebilecek kapılar. Kullanıcının grubu *Denetim* sayfasından seçilir.
+- Yeni kurallar: *Kapı Yetkisi Yok* ve anti-passback (*Zaten İçeride / Zaten Dışarıda*). Anti-passback varsayılan olarak kapalı (`Access:AntiPassback`).
+- Puantaj, ayrı giriş-çıkış okuyucusu varsa giriş için ilk giriş, çıkış için son çıkış okutmasını kullanır. Grubu olanlarda grubun saatleri esas alınır. Puantaj sayfasında *Şu An İçeride* listesi var.
+
+**Panel**
+- Loglar sunucu tarafında sayfalanıyor ve filtreleniyor. Panel artık 3 saniyede bir tüm tabloyu çekmiyor.
+- Canlı akış: yeni geçişler *Kayıtlar* sayfasına anında düşüyor, kayıtsız kartlar *Denetim* formuna anında geliyor. Menüde "● Canlı" göstergesi var. Bağlantı koparsa panel 30 saniyede bir yenilemeye geçiyor.
+- Fotoğraflar sunucuda (veritabanında) saklanıyor; her bilgisayardan görünüyor ve yedeklere giriyor. Yüklenirken 512 piksele küçültülüyor. Tarayıcıda kalmış eski fotoğraflar, kişi açıldığında otomatik olarak sunucuya taşınıyor.
+- *Ayarlar* sayfası: elle yedek alma, yedek indirme, yedekten geri yükleme ve işlem geçmişi. Geri yüklemede önce mevcut durumun yedeği alınıyor; yönetici şifresi değişmiyor.
+
+**Firmware**
+- Firmware tek dosyadan modüllere ayrıldı (`Ayarlar.h`, `Geribildirim.h`, `KurulumPortali.h`, `SunucuIstemcisi.h`, `CevrimdisiMod.h`).
+- Kurulum sayfasına *Cihaz anahtarı* alanı eklendi.
+- Buzzer: onayda bir kısa bip, retde üç bip (GPIO 25, aktif buzzer). İsteğe bağlı 16x2 I2C LCD: kişinin adı veya ret nedeni (`EKRAN_VAR 1`).
+- Çevrimdışı mod: sunucuya ulaşılamazsa son indirilen yetkili kart listesine göre karar verilir; kararlar bağlantı gelince gönderilir.
+- Sunucu 3 saniyede cevap vermezse çevrimdışı karar verilir (önceden süre sınırı yoktu).
+
+**Veritabanı:** `Devices`, `Groups`, `UserPhotos`, `AuditLogs` tabloları ile `Users.GroupId`, `AccessLogs.DeviceId`, `AccessLogs.Direction` sütunları ilk açılışta otomatik ekleniyor.
+
 ## Sürüm 4: Wi-Fi kurulum sayfası (firmware)
 
 Bu sürümde ESP32 firmware'i değişiyor; cihaza bir kez yeniden yüklenmesi gerekiyor. Sunucu tarafında değişiklik yok, cihaz API sözleşmesi aynı.

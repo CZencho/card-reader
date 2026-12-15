@@ -1,13 +1,17 @@
 using CardReaderAPI.Features.Access.Events;
 using CardReaderAPI.Features.Access.Rules;
+using CardReaderAPI.Features.Devices;
 using CardReaderAPI.Features.Logs;
 using CardReaderAPI.Features.Users;
 
 namespace CardReaderAPI.Features.Access
 {
-    public sealed record AccessDecision(bool Granted, string Message)
+    // UserName: cihaz ekranında gösterilebilsin diye (kayıtsız kartta null)
+    public sealed record AccessDecision(bool Granted, string Message, string? UserName = null)
     {
         public const string GrantedMessage = "Onay";
+        public const string OfflineGranted = "Çevrimdışı Onay";
+        public const string OfflineDenied = "Çevrimdışı Ret";
     }
 
     // Kart okutulduğunda kuralları sırayla çalıştırır, kararı loglar, olayı yayınlar ve kararı döndürür
@@ -33,28 +37,39 @@ namespace CardReaderAPI.Features.Access
             _time = time;
         }
 
-        public AccessDecision Evaluate(string cardUid)
+        public AccessDecision Evaluate(string cardUid, AccessDevice? device = null)
         {
             var user = _users.FindByCardUid(cardUid);
-            var context = new AccessContext(cardUid, user, _time.GetLocalNow());
+            var context = new AccessContext(cardUid, user, device, _time.GetLocalNow());
 
-            var decision = new AccessDecision(true, AccessDecision.GrantedMessage);
+            var decision = new AccessDecision(true, AccessDecision.GrantedMessage, user?.FullName);
             foreach (var rule in _rules)
             {
                 var result = rule.Evaluate(context);
                 if (!result.Allowed)
                 {
-                    decision = new AccessDecision(false, result.DenyReason ?? "Reddedildi");
+                    decision = new AccessDecision(false, result.DenyReason ?? "Reddedildi", user?.FullName);
                     break;
                 }
             }
 
-            // Onay veya ret durumu nedeniyle birlikte AccessLogs tablosuna kaydedilir
-            var nowUtc = _time.GetUtcNow();
-            _logs.Add(cardUid, user?.UserId, decision.Granted, decision.Message, nowUtc);
-
-            _events.Publish(new AccessDecidedEvent(cardUid, user?.FullName, decision.Granted, decision.Message, nowUtc));
+            Record(cardUid, user, device, decision.Granted, decision.Message, _time.GetUtcNow());
             return decision;
+        }
+
+        // Cihazın sunucuya ulaşamadığı sırada kendi listesiyle verdiği kararı kaydeder
+        public void RecordOffline(string cardUid, AccessDevice device, bool granted, DateTimeOffset timeUtc)
+        {
+            var user = _users.FindByCardUid(cardUid);
+            Record(cardUid, user, device, granted, granted ? AccessDecision.OfflineGranted : AccessDecision.OfflineDenied, timeUtc);
+        }
+
+        private void Record(string cardUid, AccessUser? user, AccessDevice? device, bool granted, string reason, DateTimeOffset timeUtc)
+        {
+            // Karar nedeni, cihaz ve yönüyle birlikte AccessLogs tablosuna kaydedilir
+            _logs.Add(cardUid, user?.UserId, granted, reason, timeUtc, device?.DeviceId, device?.Direction);
+
+            _events.Publish(new AccessDecidedEvent(cardUid, user?.FullName, granted, reason, timeUtc, device?.Name));
         }
     }
 }

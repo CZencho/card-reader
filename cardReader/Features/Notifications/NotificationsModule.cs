@@ -83,7 +83,9 @@ namespace CardReaderAPI.Features.Notifications
             var who = e.UserName is null ? $"Kayıtsız kart ({e.CardUid})" : $"{e.UserName} ({e.CardUid})";
             var title = e.Granted ? "✅ Geçiş onaylandı" : "⛔ Geçiş reddedildi";
 
-            return $"{title}\nKişi: {who}\nDurum: {e.Reason}\nZaman: {localTime.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture)}";
+            var device = e.DeviceName is null ? string.Empty : $"\nCihaz: {e.DeviceName}";
+
+            return $"{title}\nKişi: {who}\nDurum: {e.Reason}{device}\nZaman: {localTime.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture)}";
         }
     }
 

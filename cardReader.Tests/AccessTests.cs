@@ -23,14 +23,16 @@ namespace CardReader.Tests
         }
 
         [Fact]
-        public async Task Response_has_exactly_the_fields_the_firmware_reads()
+        public async Task Response_has_the_fields_the_firmware_reads()
         {
             using var app = new CardReaderFactory();
-            var response = await app.CreateClient().ReadCardAsync("00000000");
+            var admin = await app.CreateAdminClientAsync();
+            (await admin.AddUserAsync("Ayşe", "Yılmaz", "A1B2C3D4")).EnsureSuccessStatusCode();
 
-            var body = await response.ReadJsonAsync();
+            var body = await (await app.CreateClient().ReadCardAsync("A1B2C3D4")).ReadJsonAsync();
             var names = body.EnumerateObject().Select(p => p.Name).OrderBy(n => n).ToArray();
-            Assert.Equal(new[] { "granted", "message" }, names);
+            Assert.Equal(new[] { "granted", "message", "userName" }, names);
+            Assert.Equal("Ayşe Yılmaz", body.GetProperty("userName").GetString());
         }
 
         [Fact]

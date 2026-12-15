@@ -1,3 +1,5 @@
+using CardReaderAPI.Features.Audit;
+using CardReaderAPI.Features.Groups;
 using CardReaderAPI.Models;
 
 namespace CardReaderAPI.Features.Users
@@ -20,11 +22,15 @@ namespace CardReaderAPI.Features.Users
             api.MapGet("/users", (UserRepository users) => Results.Ok(users.GetAll()));
 
             // Yeni kullanıcı kaydı
-            api.MapPost("/users", (UserRequest newUser, UserRepository users) =>
+            api.MapPost("/users", (UserRequest newUser, UserRepository users, GroupRepository groups) =>
             {
                 if (string.IsNullOrWhiteSpace(newUser.CardUid))
                 {
                     return Results.BadRequest(new { success = false, message = "Kayit Hatasi: Kart UID bos olamaz." });
+                }
+                if (newUser.GroupId is { } groupId && groups.Find(groupId) is null)
+                {
+                    return Results.BadRequest(new { success = false, message = "Kayit Hatasi: Grup bulunamadi." });
                 }
 
                 try
@@ -36,12 +42,16 @@ namespace CardReaderAPI.Features.Users
                 {
                     return Results.BadRequest(new { success = false, message = "Kayit Hatasi: " + ex.Message });
                 }
-            });
+            }).Audited("Kullanıcı eklendi");
 
             // Belirtilen UID'ye sahip kullanıcının bilgilerini günceller
-            api.MapPut("/users/{oldUid}", (string oldUid, UserRequest updatedUser, UserRepository users) =>
+            api.MapPut("/users/{oldUid}", (string oldUid, UserRequest updatedUser, UserRepository users, GroupRepository groups) =>
             {
                 if (string.IsNullOrWhiteSpace(updatedUser.CardUid)) return Results.BadRequest();
+                if (updatedUser.GroupId is { } groupId && groups.Find(groupId) is null)
+                {
+                    return Results.BadRequest(new { success = false, message = "Grup bulunamadi." });
+                }
 
                 try
                 {
@@ -52,11 +62,12 @@ namespace CardReaderAPI.Features.Users
                 {
                     return Results.BadRequest();
                 }
-            });
+            }).Audited("Kullanıcı güncellendi");
 
             // Kullanıcıyı siler (yeni, REST uyumlu yol)
             api.MapDelete("/users/{uid}", (string uid, UserRepository users) =>
-                users.DeleteByCardUid(uid) > 0 ? Results.Ok() : Results.NotFound());
+                users.DeleteByCardUid(uid) > 0 ? Results.Ok() : Results.NotFound())
+                .Audited("Kullanıcı silindi");
 
             // Eski silme yolu: geriye dönük uyumluluk için korunuyor
             api.MapPost("/users/delete", (LegacyDeleteRequest request, UserRepository users, ILogger<LegacyDeleteRequest> logger) =>
@@ -72,7 +83,7 @@ namespace CardReaderAPI.Features.Users
                     logger.LogError(ex, "Hata: {Message}", ex.Message);
                     return Results.BadRequest();
                 }
-            });
+            }).Audited("Kullanıcı silindi");
 
             return api;
         }

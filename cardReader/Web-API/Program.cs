@@ -1,8 +1,14 @@
 using CardReaderAPI.Features.Access;
+using CardReaderAPI.Features.Audit;
 using CardReaderAPI.Features.Auth;
+using CardReaderAPI.Features.Backups;
+using CardReaderAPI.Features.Devices;
+using CardReaderAPI.Features.Groups;
 using CardReaderAPI.Features.Holidays;
+using CardReaderAPI.Features.Live;
 using CardReaderAPI.Features.Logs;
 using CardReaderAPI.Features.Notifications;
+using CardReaderAPI.Features.Photos;
 using CardReaderAPI.Features.Reports;
 using CardReaderAPI.Features.Users;
 using CardReaderAPI.Infrastructure;
@@ -27,15 +33,21 @@ builder.Services.AddSingleton<DatabaseInitializer>();
 builder.Services.AddSingleton<SettingsRepository>();
 builder.Services.Configure<AccessOptions>(builder.Configuration.GetSection(AccessOptions.SectionName));
 builder.Services.Configure<BackupOptions>(builder.Configuration.GetSection(BackupOptions.SectionName));
-builder.Services.AddHostedService<DatabaseBackupService>();
+builder.Services.AddSingleton<DatabaseBackupService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<DatabaseBackupService>());
 
 // Özellik modülleri
+builder.Services.AddAuditFeature();
 builder.Services.AddUsersFeature();
+builder.Services.AddGroupsFeature();
+builder.Services.AddDevicesFeature(builder.Configuration);
 builder.Services.AddLogsFeature();
 builder.Services.AddAccessFeature();
 builder.Services.AddAuthFeature(builder.Configuration);
 builder.Services.AddHolidaysFeature();
 builder.Services.AddNotificationsFeature(builder.Configuration);
+builder.Services.AddLiveFeature();
+builder.Services.AddPhotosFeature();
 builder.Services.AddReportsFeature(builder.Configuration);
 
 var app = builder.Build();
@@ -51,19 +63,26 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Cihaz (ESP32) uç noktası: girişsiz, sözleşmesi değişmedi
+// Cihaz (ESP32) uç noktaları: panel girişi gerektirmez, cihaz anahtarıyla doğrulanır
 app.MapAccessEndpoints();
 
 // Panel girişi
 app.MapAuthEndpoints();
 
-// Yönetim paneli uç noktaları: geçerli token gerektirir
-var admin = app.MapGroup("/api").RequireAuthorization();
+// Yönetim paneli uç noktaları: geçerli token gerektirir.
+// .Audited(...) ile işaretlenen işlemler işlem geçmişine yazılır.
+var admin = app.MapGroup("/api").RequireAuthorization().AddEndpointFilter<AuditFilter>();
 admin.MapUserEndpoints();
+admin.MapPhotoEndpoints();
+admin.MapGroupEndpoints();
+admin.MapDeviceEndpoints();
 admin.MapLogEndpoints();
+admin.MapLiveEndpoints();
 admin.MapHolidayEndpoints();
 admin.MapNotificationEndpoints();
 admin.MapReportEndpoints();
+admin.MapBackupEndpoints();
+admin.MapAuditEndpoints();
 
 app.Run();
 
