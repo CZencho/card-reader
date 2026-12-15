@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="cardReader/cardReader.csproj" />
+  <Project Path="cardReader.Tests/cardReader.Tests.csproj" />
+</Solution>

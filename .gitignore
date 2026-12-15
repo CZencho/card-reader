@@ -1,0 +1,16 @@
+# Derleme çıktıları
+bin/
+obj/
+publish/
+
+# Çalışma zamanı verileri
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+Backups/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user

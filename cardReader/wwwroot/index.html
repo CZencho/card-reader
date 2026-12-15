@@ -61,6 +61,10 @@
         .profile-info { flex: 1; }
         .profile-info h4 { margin: 0 0 5px 0; font-size: 22px; color: #333; }
         .profile-info p { margin: 0; color: #666; font-size: 15px; font-weight: bold; }
+
+        .status-granted { color: #28a745; font-weight: bold; }
+        .status-denied { color: #dc3545; font-weight: bold; }
+        .user-link { text-decoration: none; color: #007bff; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -69,8 +73,8 @@
         <div class="login-box">
             <h2 style="margin-top:0; color:#333;">Sistem Girişi</h2>
             <p style="color:#666; font-size:14px;">Panele erişmek için şifreyi giriniz.</p>
-            <input type="password" id="pinInput" placeholder="****" onkeypress="if(event.key === 'Enter') checkPin()">
-            <button onclick="checkPin()">Giriş Yap</button>
+            <input type="password" id="pinInput" placeholder="****">
+            <button id="loginButton">Giriş Yap</button>
             <p id="pinError" style="color:red; font-size:14px; display:none;">Hatalı şifre!</p>
         </div>
     </div>
@@ -78,8 +82,8 @@
     <nav>
         <a href="index.html">Kayıtlar</a>
         <a href="users.html">Denetim</a>
-        <a href="#" onclick="logout()" style="float: right; background: #dc3545; padding: 5px 15px; border-radius: 4px; margin-right: 20px;">Çıkış Yap</a>
-        <a href="#" onclick="openPinModal()" style="float: right; background: #ffc107; color: #333; padding: 5px 15px; border-radius: 4px; margin-right: 10px; font-weight: bold;">Şifre Değiştir</a>
+        <a href="#" id="logoutLink" style="float: right; background: #dc3545; padding: 5px 15px; border-radius: 4px; margin-right: 20px;">Çıkış Yap</a>
+        <a href="#" id="changePinLink" style="float: right; background: #ffc107; color: #333; padding: 5px 15px; border-radius: 4px; margin-right: 10px; font-weight: bold;">Şifre Değiştir</a>
     </nav>
     
     <div class="container">
@@ -91,11 +95,11 @@
         </div>
         
         <div class="filter-panel">
-            <input type="text" id="uidSearch" class="filter-input" style="width: 150px;" placeholder="İsim veya UID Ara..." oninput="filterData()">
+            <input type="text" id="uidSearch" class="filter-input" style="width: 150px;" placeholder="İsim veya UID Ara...">
             
             <div class="checkbox-group">
-                <label style="color: #28a745;"><input type="checkbox" id="chkOnay" onchange="filterData()"> Onaylananlar </label>
-                <label style="color: #dc3545;"><input type="checkbox" id="chkRet" onchange="filterData()"> Reddedilenler</label>
+                <label style="color: #28a745;"><input type="checkbox" id="chkOnay"> Onaylananlar </label>
+                <label style="color: #dc3545;"><input type="checkbox" id="chkRet"> Reddedilenler</label>
             </div>
 
             <div style="display: flex; gap: 5px; align-items: center;">
@@ -105,9 +109,9 @@
             </div>
             
             <div style="margin-left: auto; display: flex; gap: 10px;">
-                <button class="btn-export" onclick="exportCSV()">Tablo (CSV)</button>
-                <button class="btn-export" style="background-color: #17a2b8;" onclick="exportAllCSV()">Tümünü İndir (CSV)</button>
-                <button class="btn-del" onclick="clearLogs()">Kayıtları Sil</button>
+                <button class="btn-export" id="btnExportFiltered">Tablo (CSV)</button>
+                <button class="btn-export" id="btnExportAll" style="background-color: #17a2b8;">Tümünü İndir (CSV)</button>
+                <button class="btn-del" id="btnClearLogs">Kayıtları Sil</button>
             </div>
         </div>
         
@@ -117,9 +121,9 @@
         </table>
 
         <div class="pagination-controls">
-            <button class="btn-page" id="btnPrev" onclick="prevPage()">Önceki Sayfa</button>
+            <button class="btn-page" id="btnPrev">Önceki Sayfa</button>
             <span style="font-weight: bold; color: #555;">Sayfa: <span id="pageInfo">1 / 1</span></span>
-            <button class="btn-page" id="btnNext" onclick="nextPage()">Sonraki Sayfa</button>
+            <button class="btn-page" id="btnNext">Sonraki Sayfa</button>
         </div>
     </div>
 
@@ -129,8 +133,8 @@
             <div class="modal-header">
                 <h3 id="modalTitle">Kullanıcı Detayları</h3>
                 <div style="display: flex; gap: 10px;">
-                    <button class="btn-export" style="padding: 5px 10px; font-size: 13px;" onclick="exportUserCSV()">Kullanıcı Kayıtlarını İndir (CSV)</button>
-                    <button class="close-modal" onclick="closeUserModal()">Kapat</button>
+                    <button class="btn-export" id="exportUserCsvBtn" style="padding: 5px 10px; font-size: 13px;">Kullanıcı Kayıtlarını İndir (CSV)</button>
+                    <button class="close-modal" id="closeUserModalBtn">Kapat</button>
                 </div>
             </div>
             
@@ -138,7 +142,7 @@
                 <strong style="color: #856404; width: 100%;">⚠️ Bu kart sisteme kayıtlı değil.</strong>
                 <input type="text" id="newRegFn" placeholder="Ad" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px; flex: 1; min-width: 120px;">
                 <input type="text" id="newRegLn" placeholder="Soyad" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px; flex: 1; min-width: 120px;">
-                <button onclick="registerUserFromModal()" style="background: #28a745; color: white; padding: 8px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Kaydet</button>
+                <button id="registerUserBtn" style="background: #28a745; color: white; padding: 8px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Kaydet</button>
             </div>
 
             <div class="user-profile-section">
@@ -146,8 +150,8 @@
                     <div class="photo-container">
                         <img id="modalUserPhoto" src="" alt="Profil">
                     </div>
-                    <input type="file" id="photoUploadInput" style="display: none;" accept="image/*" onchange="handlePhotoUpload(event)">
-                    <button class="btn-upload" onclick="document.getElementById('photoUploadInput').click()">Fotoğraf Seç</button>
+                    <input type="file" id="photoUploadInput" style="display: none;" accept="image/*">
+                    <button class="btn-upload" id="photoUploadBtn">Fotoğraf Seç</button>
                 </div>
                 <div class="profile-info">
                     <h4 id="modalUserName">Kullanıcı Adı</h4>
@@ -168,386 +172,17 @@
         <div class="modal-content" style="max-width: 400px; text-align: center;">
             <div class="modal-header">
                 <h3>Yönetici Şifresini Değiştir</h3>
-                <button class="close-modal" onclick="closePinModal()">X</button>
+                <button class="close-modal" id="closePinModalBtn">X</button>
             </div>
             <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
                 <input type="password" id="oldPinInput" placeholder="Mevcut Şifre" style="padding: 10px; text-align: center; font-size: 16px; border: 1px solid #ccc; border-radius: 4px;">
                 <input type="password" id="newPinInput" placeholder="Yeni Şifre" style="padding: 10px; text-align: center; font-size: 16px; border: 1px solid #ccc; border-radius: 4px;">
                 <input type="password" id="newPinConfirmInput" placeholder="Yeni Şifre (Tekrar)" style="padding: 10px; text-align: center; font-size: 16px; border: 1px solid #ccc; border-radius: 4px;">
-                <button onclick="saveNewPin()" style="background: #28a745; color: white; padding: 10px; font-size: 16px; margin-top: 5px;">Şifreyi Güncelle</button>
+                <button id="savePinBtn" style="background: #28a745; color: white; padding: 10px; font-size: 16px; margin-top: 5px;">Şifreyi Güncelle</button>
             </div>
         </div>
     </div>
 
-    <script>
-        let isAuthenticated = localStorage.getItem("adminGirisYapildi") === "true";
-        let currentModalUid = ""; 
-
-        const defaultAvatar = "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23cccccc'%3E%3Cpath d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/%3E%3C/svg%3E";
-
-        window.onload = () => {
-            if (isAuthenticated) {
-                document.getElementById('loginOverlay').style.display = 'none';
-                loadLogs();
-                setInterval(loadLogs, 3000); 
-            }
-            
-            flatpickr("#startDate", {
-                dateFormat: "d/m/Y",
-                locale: "tr",
-                allowInput: false,
-                onChange: function(selectedDates, dateStr, instance) {
-                    filterData();
-                }
-            });
-
-            flatpickr("#endDate", {
-                dateFormat: "d/m/Y",
-                locale: "tr",
-                allowInput: false,
-                onChange: function(selectedDates, dateStr, instance) {
-                    filterData();
-                }
-            });
-        };
-
-        function getSavedPin() {
-            return localStorage.getItem("adminPin") || "1234";
-        }
-
-        function checkPin() {
-            const pin = document.getElementById('pinInput').value;
-            if (pin === getSavedPin()) { 
-                document.getElementById('loginOverlay').style.display = 'none';
-                isAuthenticated = true;
-                localStorage.setItem("adminGirisYapildi", "true");
-                loadLogs(); 
-                setInterval(loadLogs, 3000); 
-            } else {
-                document.getElementById('pinError').style.display = 'block';
-            }
-        }
-
-        function logout() {
-            if(confirm("Sistemden çıkış yapmak istiyor musun?")) {
-                localStorage.removeItem("adminGirisYapildi");
-                location.reload(); 
-            }
-        }
-
-        let allLogs = [];
-        let currentFilteredLogs = []; 
-        let currentPage = 1;
-        const rowsPerPage = 15; 
-
-        async function loadLogs() {
-            if (!isAuthenticated) return;
-            try {
-                const res = await fetch('/api/logs');
-                allLogs = await res.json();
-                
-                updateDashboard();
-                filterData(true); 
-            } catch (err) { console.error("Loglar yüklenemedi:", err); }
-        }
-
-        function updateDashboard() {
-            document.getElementById('dashTotal').innerText = allLogs.length;
-            const bugun = new Date();
-            bugun.setHours(bugun.getHours() + 3);
-            const bugunTarih = bugun.toISOString().split('T')[0];
-
-            let bugunOnay = 0, bugunRet = 0;
-            allLogs.forEach(l => {
-                let logDate = new Date(l.accessTime);
-                logDate.setHours(logDate.getHours() + 3);
-                if (logDate.toISOString().split('T')[0] === bugunTarih) {
-                    if (l.isGranted) bugunOnay++; else bugunRet++;
-                }
-            });
-            document.getElementById('dashGranted').innerText = bugunOnay;
-            document.getElementById('dashDenied').innerText = bugunRet;
-        }
-
-        function parseTurkishDate(dateStr) {
-            if (!dateStr || dateStr.length !== 10) return "";
-            const parts = dateStr.split('/');
-            if (parts.length === 3) return `${parts[2]}-${parts[1]}-${parts[0]}`;
-            return "";
-        }
-
-        function filterData(isBackgroundUpdate = false) {
-            const uidText = document.getElementById('uidSearch').value.toLowerCase();
-            const showOnay = document.getElementById('chkOnay').checked;
-            const showRet = document.getElementById('chkRet').checked;
-            
-            const startDate = parseTurkishDate(document.getElementById('startDate').value);
-            const endDate = parseTurkishDate(document.getElementById('endDate').value); 
-            
-            currentFilteredLogs = allLogs.filter(l => {
-                const passUid = (l.cardUid.toLowerCase().includes(uidText) || (l.userName && l.userName.toLowerCase().includes(uidText)));
-                let passStatus = true;
-                if (showOnay || showRet) {
-                    passStatus = (l.isGranted && showOnay) || (!l.isGranted && showRet);
-                }
-                
-                let passDate = true;
-                if (startDate || endDate) {
-                    let logDate = new Date(l.accessTime);
-                    logDate.setHours(logDate.getHours() + 3);
-                    let logDateStr = logDate.toISOString().split('T')[0]; 
-                    
-                    if (startDate && endDate) {
-                        passDate = (logDateStr >= startDate && logDateStr <= endDate);
-                    } else if (startDate) {
-                        passDate = (logDateStr >= startDate);
-                    } else if (endDate) {
-                        passDate = (logDateStr <= endDate);
-                    }
-                }
-                return passUid && passStatus && passDate;
-            });
-
-            if (isBackgroundUpdate !== true) {
-                currentPage = 1; 
-            }
-            
-            renderTable();
-        }
-
-        function renderTable() {
-            const tbody = document.getElementById('logsBody');
-            
-            const totalPages = Math.ceil(currentFilteredLogs.length / rowsPerPage) || 1;
-            if (currentPage > totalPages) currentPage = totalPages;
-            
-            document.getElementById('pageInfo').innerText = `${currentPage} / ${totalPages}`;
-
-            const paginatedLogs = currentFilteredLogs.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
-
-            tbody.innerHTML = paginatedLogs.map(l => {
-                let date = new Date(l.accessTime);
-                date.setHours(date.getHours() + 3); 
-                
-                const gun = String(date.getDate()).padStart(2, '0');
-                const ay = String(date.getMonth() + 1).padStart(2, '0');
-                const yil = date.getFullYear();
-                const saat = String(date.getHours()).padStart(2, '0');
-                const dakika = String(date.getMinutes()).padStart(2, '0');
-                const saniye = String(date.getSeconds()).padStart(2, '0');
-                const formatliTarih = `${gun}/${ay}/${yil} ${saat}:${dakika}:${saniye}`;
-                
-                const statusColor = l.isGranted ? '#28a745' : '#dc3545';
-                
-                return `<tr>
-                <td><a href="javascript:void(0);" onclick="openUserModal('${l.cardUid}', '${l.userName}')" style="text-decoration:none; color:#007bff; font-weight:bold;">${l.userName}</a> (${l.cardUid})</td> 
-                <td>${formatliTarih}</td>
-                <td style="color: ${statusColor}; font-weight: bold;">${l.reason}</td>
-            </tr>`;
-            }).join('');
-        }
-
-        function openUserModal(uid, userName) {
-            currentModalUid = uid;
-            const modal = document.getElementById('userModal');
-            const tbody = document.getElementById('modalLogsBody');
-            
-            if (userName === "Tanımsız") {
-                document.getElementById('registerSection').style.display = 'flex';
-                document.querySelector('.user-profile-section').style.display = 'none';
-                document.getElementById('modalTitle').innerText = "Kayıtsız Kart Detayları (" + uid + ")";
-            } else {
-                document.getElementById('registerSection').style.display = 'none';
-                document.querySelector('.user-profile-section').style.display = 'flex';
-                document.getElementById('modalTitle').innerText = "Kullanıcı Detayları";
-                
-                document.getElementById('modalUserName').innerText = userName;
-                document.getElementById('modalUserUid').innerText = "KART UID: " + uid;
-                
-                const savedPhoto = localStorage.getItem('photo_' + uid);
-                document.getElementById('modalUserPhoto').src = savedPhoto ? savedPhoto : defaultAvatar;
-            }
-            
-            const userLogs = allLogs.filter(l => l.cardUid === uid);
-            document.getElementById('modalTotalPasses').innerText = "Toplam Sistem Hareketi: " + userLogs.length;
-            
-            if (userLogs.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="2" style="text-align:center;">Kayıt bulunamadı.</td></tr>`;
-            } else {
-                tbody.innerHTML = userLogs.map(l => {
-                    let date = new Date(l.accessTime);
-                    date.setHours(date.getHours() + 3); 
-                    const gun = String(date.getDate()).padStart(2, '0');
-                    const ay = String(date.getMonth() + 1).padStart(2, '0');
-                    const yil = date.getFullYear();
-                    const saat = String(date.getHours()).padStart(2, '0');
-                    const dakika = String(date.getMinutes()).padStart(2, '0');
-                    const saniye = String(date.getSeconds()).padStart(2, '0');
-                    
-                    const statusColor = l.isGranted ? '#28a745' : '#dc3545';
-                    
-                    return `<tr>
-                        <td>${gun}/${ay}/${yil} ${saat}:${dakika}:${saniye}</td>
-                        <td style="color: ${statusColor}; font-weight: bold;">${l.reason}</td>
-                    </tr>`;
-                }).join('');
-            }
-            
-            modal.style.display = 'flex';
-        }
-        
-        function exportUserCSV() {
-            if (!currentModalUid) return;
-            
-            const userLogs = allLogs.filter(l => l.cardUid === currentModalUid);
-            if (userLogs.length === 0) {
-                alert("İndirilecek veri yok!");
-                return;
-            }
-            
-            let userNameText = document.getElementById('modalUserName').innerText;
-            let fileName = currentModalUid + "-Gecis-Kayitlari.csv";
-            
-            if (userNameText && userNameText !== "Kullanıcı Adı" && userNameText !== "Tanımsız") {
-                let safeName = userNameText.replace(/ /g, "_").replace(/ı/g, "i").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ş/g, "s").replace(/ö/g, "o").replace(/ç/g, "c").replace(/İ/g, "I").replace(/Ğ/g, "G").replace(/Ü/g, "U").replace(/Ş/g, "S").replace(/Ö/g, "O").replace(/Ç/g, "C");
-                fileName = safeName + "_" + currentModalUid + "_Kayitlari.csv";
-            }
-            
-            generateCSV(userLogs, fileName);
-        }
-
-        async function registerUserFromModal() {
-            const fn = document.getElementById('newRegFn').value.trim();
-            const ln = document.getElementById('newRegLn').value.trim();
-            
-            if (!fn || !ln) {
-                alert("Lütfen ad ve soyad alanlarını doldurunuz.");
-                return;
-            }
-
-            try {
-                const response = await fetch('/api/users', { 
-                    method: 'POST', 
-                    headers: {'Content-Type': 'application/json'}, 
-                    body: JSON.stringify({ FirstName: fn, LastName: ln, CardUid: currentModalUid }) 
-                });
-                
-                if (response.ok) {
-                    alert("Kullanıcı başarıyla kaydedildi!");
-                    document.getElementById('newRegFn').value = "";
-                    document.getElementById('newRegLn').value = "";
-                    closeUserModal();
-                    loadLogs(); 
-                } else {
-                    alert("Kayıt işlemi sırasında sunucu hatası oluştu.");
-                }
-            } catch (err) {
-                console.error("Kayıt Hatası:", err);
-            }
-        }
-
-        function handlePhotoUpload(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const base64Image = e.target.result;
-                document.getElementById('modalUserPhoto').src = base64Image;
-                localStorage.setItem('photo_' + currentModalUid, base64Image);
-            };
-            
-            reader.readAsDataURL(file);
-        }
-
-        function closeUserModal() {
-            document.getElementById('userModal').style.display = 'none';
-        }
-
-        function prevPage() { if (currentPage > 1) { currentPage--; renderTable(); } }
-        function nextPage() { const totalPages = Math.ceil(currentFilteredLogs.length / rowsPerPage); if (currentPage < totalPages) { currentPage++; renderTable(); } }
-
-        async function clearLogs() {
-            if(confirm("Tüm geçiş kayıtlarını kalıcı olarak silmek istediğine emin misin?")) {
-                await fetch('/api/logs/clear', { method: 'POST' });
-                loadLogs();
-            }
-        }
-
-        function exportCSV() {
-            if (currentFilteredLogs.length === 0) return alert("İndirilecek veri yok!");
-            generateCSV(currentFilteredLogs, "Filtreli-Gecis-Kayitlari.csv");
-        }
-
-        function exportAllCSV() {
-            if (allLogs.length === 0) return alert("İndirilecek veri yok!");
-            generateCSV(allLogs, "Tum-Gecis-Kayitlari.csv");
-        }
-
-        function generateCSV(dataList, fileName) {
-            let csvContent = "\uFEFFUID;Kullanici;Tarih;Durum\n"; 
-            
-            dataList.forEach(l => {
-                let date = new Date(l.accessTime);
-                date.setHours(date.getHours() + 3);
-                
-                const gun = String(date.getDate()).padStart(2, '0');
-                const ay = String(date.getMonth() + 1).padStart(2, '0');
-                const yil = date.getFullYear();
-                const saat = String(date.getHours()).padStart(2, '0');
-                const dakika = String(date.getMinutes()).padStart(2, '0');
-                const saniye = String(date.getSeconds()).padStart(2, '0'); 
-                const tarihExcel = `${gun}/${ay}/${yil} ${saat}:${dakika}:${saniye}`;
-                
-                csvContent += `${l.cardUid};${l.userName};${tarihExcel};${l.reason}\n`;
-            });
-
-            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-            const link = document.createElement("a");
-            link.setAttribute("href", URL.createObjectURL(blob));
-            link.setAttribute("download", fileName);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        }
-
-        // --- ŞİFRE DEĞİŞTİRME FONKSİYONLARI ---
-        function openPinModal() {
-            document.getElementById('oldPinInput').value = "";
-            document.getElementById('newPinInput').value = "";
-            document.getElementById('newPinConfirmInput').value = "";
-            document.getElementById('pinChangeModal').style.display = 'flex';
-        }
-
-        function closePinModal() {
-            document.getElementById('pinChangeModal').style.display = 'none';
-        }
-
-        function saveNewPin() {
-            const oldPin = document.getElementById('oldPinInput').value;
-            const newPin = document.getElementById('newPinInput').value;
-            const confirmPin = document.getElementById('newPinConfirmInput').value;
-            const currentPin = getSavedPin();
-
-            if (oldPin !== currentPin) {
-                alert("Hata: Mevcut şifrenizi yanlış girdiniz!");
-                return;
-            }
-
-            if (!newPin || newPin.trim().length < 4) {
-                alert("Hata: Yeni şifre en az 4 karakter olmalıdır!");
-                return;
-            }
-
-            if (newPin !== confirmPin) {
-                alert("Hata: Yeni şifreler birbiriyle uyuşmuyor!");
-                return;
-            }
-
-            localStorage.setItem("adminPin", newPin.trim());
-            alert("Başarılı: Yönetici şifreniz başarıyla güncellendi!");
-            closePinModal();
-        }
-    </script>
+    <script type="module" src="js/pages/logs.js"></script>
 </body>
-</html>
+</html>
