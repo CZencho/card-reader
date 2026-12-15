@@ -33,6 +33,9 @@ jobs:
         run: dotnet build cardReader.slnx --configuration Release --no-restore
 
       - name: Testleri çalıştır
+        env:
+          DOTNET_hostBuilder__reloadConfigOnChange: 'false'
+          DOTNET_USE_POLLING_FILE_WATCHER: 'true'
         run: dotnet test cardReader.slnx --configuration Release --no-build --logger "console;verbosity=normal" --logger "trx"
 
       - name: Başarısız testleri raporla

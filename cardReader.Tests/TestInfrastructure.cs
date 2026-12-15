@@ -49,6 +49,12 @@ namespace CardReader.Tests
         // Testin kendi servis değişiklikleri (ör. sahte HTTP istemcisi). İlk istekten önce atanmalı.
         public Action<IServiceCollection>? ExtraServices { get; init; }
 
+        // Her test ayrı bir sunucu açar; ayar dosyası izleyicileri Linux'ta inotify sınırını (128) aşmasın diye kapatılır
+        static CardReaderFactory()
+        {
+            Environment.SetEnvironmentVariable("DOTNET_hostBuilder__reloadConfigOnChange", "false");
+        }
+
         public CardReaderFactory() : this(new Dictionary<string, string?>())
         {
         }

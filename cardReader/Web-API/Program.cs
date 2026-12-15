@@ -18,10 +18,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Ayar dosyaları Web-API klasöründe durduğu için açıkça yükleniyor
 // (varsayılan olarak yalnızca proje kökündeki appsettings.json okunur)
+// Dosya değişince ayarlar yeniden okunur; testlerde hostBuilder:reloadConfigOnChange=false ile kapatılır
 var settingsFolder = Path.Combine(builder.Environment.ContentRootPath, "Web-API");
+var reloadOnChange = builder.Configuration.GetValue("hostBuilder:reloadConfigOnChange", true);
 builder.Configuration
-    .AddJsonFile(Path.Combine(settingsFolder, "appsettings.json"), optional: true, reloadOnChange: true)
-    .AddJsonFile(Path.Combine(settingsFolder, $"appsettings.{builder.Environment.EnvironmentName}.json"), optional: true, reloadOnChange: true);
+    .AddJsonFile(Path.Combine(settingsFolder, "appsettings.json"), optional: true, reloadOnChange: reloadOnChange)
+    .AddJsonFile(Path.Combine(settingsFolder, $"appsettings.{builder.Environment.EnvironmentName}.json"), optional: true, reloadOnChange: reloadOnChange);
 
 // ESP32 bu adrese istek atıyor; önceki app.Run("http://0.0.0.0:5000") ile aynı
 builder.WebHost.UseUrls("http://0.0.0.0:5000");
