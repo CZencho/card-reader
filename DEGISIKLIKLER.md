@@ -1,5 +1,17 @@
 # Değişiklikler
 
+## Sürüm 4: Wi-Fi kurulum sayfası (firmware)
+
+Bu sürümde ESP32 firmware'i değişiyor; cihaza bir kez yeniden yüklenmesi gerekiyor. Sunucu tarafında değişiklik yok, cihaz API sözleşmesi aynı.
+
+- Wi-Fi adı, şifresi ve sunucu adresi koddan çıkarıldı. Artık cihazın kendi kurulum sayfasından giriliyor ve kalıcı hafızada saklanıyor.
+- Cihaz kayıtlı ağa bağlanamazsa **KartOkuyucu-Kurulum** ağını açıyor; iki LED birlikte yanıyor. Kurulum adımları README'de.
+- BOOT butonu 3 saniye basılı tutulunca kurulum sayfası her zaman açılabiliyor.
+- Kurulum ağı şifresi kurulum sayfasından değiştirilebiliyor (varsayılan `kartokuyucu`).
+- Kurulum sayfasındaki kablosuz firmware yükleme (OTA) menüsü güvenlik için kapatıldı.
+- Yeni kütüphane: `WiFiManager` (tzapu).
+- **İlk yüklemeden sonra** cihaz eski hotspot bilgilerini bilmediği için kurulum ağını açacak; ağı bir kez seçmen gerekiyor.
+
 ## Sürüm 3: Yeni özellikler
 
 ESP32 firmware'i yine değişmedi. Yeni ret nedenleri cihaza `message` alanında gider; cihaz yalnızca `granted` alanına baktığı için kırmızı LED yanar.

@@ -46,9 +46,16 @@ dotnet publish cardReader -c Release -o publish
 
 ### ESP32
 
-`cardReader/ESP-32/main.ino` dosyasında Wi-Fi bilgilerini ve `SERVER_URL` adresini kendi ağına göre düzenleyip Arduino IDE ile yükle.
+Gerekli kütüphaneler (Arduino IDE → Kütüphane Yöneticisi): `MFRC522`, `ArduinoJson`, `WiFiManager` (tzapu)
 
-Gerekli kütüphaneler: `MFRC522`, `ArduinoJson`
+`cardReader/ESP-32/main.ino` dosyasını Arduino IDE ile yükle. Wi-Fi adı, şifresi ve sunucu adresi kodda yazılı değil; cihazın kurulum sayfasından girilir:
+
+1. Cihaz kayıtlı bir ağa bağlanamazsa **KartOkuyucu-Kurulum** adında kendi Wi-Fi ağını açar. Bu sırada iki LED birlikte yanar.
+2. Telefonla bu ağa bağlan. Varsayılan şifre `kartokuyucu`'dur. Kurulum sayfası kendiliğinden açılmazsa tarayıcıda `192.168.4.1` adresine git.
+3. *Configure WiFi* sayfasında ağı seç, şifresini gir. **Sunucu adresi** alanına bilgisayarın adresini yaz (ör. `http://192.168.1.10:5000/api/access`). **Kurulum ağı şifresini** de burada değiştir.
+4. Kaydet. Cihaz yeni ağa bağlanır; ayarlar elektrik kesilse de silinmez.
+
+Ağ ya da sunucu adresi değiştiğinde kartın üzerindeki **BOOT** butonunu 3 saniye basılı tut; kurulum sayfası yeniden açılır. Sayfa 3 dakika kullanılmazsa cihaz yeniden başlar ve kayıtlı ağa tekrar bağlanmayı dener.
 
 | RC522 | ESP32 |
 |---|---|
