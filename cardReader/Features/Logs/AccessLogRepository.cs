@@ -70,7 +70,7 @@ namespace CardReaderAPI.Features.Logs
         }
 
         // Karar anındaki neden, kullanıcı, cihaz ve yön de kaydedilir; sonradan kullanıcı silinse bile geçmiş değişmez.
-        public void Add(
+        public long Add(
             string cardUid,
             long? userId,
             bool isGranted,
