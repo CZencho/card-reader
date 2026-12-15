@@ -21,16 +21,20 @@ ESP32 + RC522 RFID okuyucu, .NET 10 Web API ve tarayıcı tabanlı yönetim pane
   - Anti-passback açıksa aynı yönde art arda geçiş → *Zaten İçeride* / *Zaten Dışarıda*
 - **Cihazlar ve kapılar:** Her okuyucu panelden tanımlanır ve kendi anahtarını alır. Cihazlara kapı adı ve yön (giriş / çıkış / ikisi) verilir; ayrı giriş ve çıkış okuyucusu kullanılabilir.
 - **Gruplar:** Gruba özel mesai saatleri, çalışma günleri ve girilebilecek kapılar.
-- **Çevrimdışı mod:** Sunucuya ulaşılamazsa cihaz son indirdiği yetkili kart listesine göre karar verir; kararlar bağlantı gelince sunucuya gönderilir.
+- **Çevrimdışı mod:** Sunucuya ulaşılamazsa cihaz son indirdiği yetkili kart listesine göre karar verir. Kararlar cihazın kalıcı belleğinde (en fazla 100 kayıt) bekler; elektrik kesilse de kaybolmaz ve bağlantı gelince sunucuya gönderilir. Cihaz saatini sunucudan aldığı için kayıtlar gerçek okutma saatiyle yazılır.
 - **Yönetim paneli:**
   - *Kayıtlar:* Sunucu tarafında sayfalanan geçiş logları, günlük özet, filtreler, CSV. Yeni geçişler canlı akışla anında görünür.
   - *Denetim:* Kullanıcı ekleme ve düzenleme, aktif/pasif durumu, geçerlilik tarihi, grup, fotoğraf. Okutulan kayıtsız kartlar canlı olarak forma düşer.
-  - *Puantaj:* Kişi bazında giriş/çıkış, süre, geç kalma raporu, CSV ve şu an içeride olanlar.
+  - *Puantaj:* Kişi bazında giriş/çıkış, süre, geç kalma, devamsızlık, izin ve eksik çıkış raporu; Excel, CSV ve e-posta. Üstte *Bugün* paneli: gelmeyenler, izinliler, çıkışı eksik olanlar. Eksik çıkışa tek tıkla elle çıkış eklenir.
+  - *İzinler:* Yıllık izin, rapor, mazeret izni, ücretsiz izin, görevli. İzinli günler devamsızlık sayılmaz.
   - *Gruplar:* Grup saatleri, günleri ve kapı izinleri.
   - *Cihazlar:* Okuyucular, kapı adları, yönler, cihaz anahtarları ve bağlantı durumu.
-  - *Ayarlar:* Tatil günleri, Telegram durumu, yedek alma/indirme/geri yükleme, işlem geçmişi.
+  - *Ayarlar:* Yöneticiler, tatil günleri, Telegram ve e-posta durumu, yedek alma/indirme/geri yükleme, işlem geçmişi (kim ne yaptı).
+  - *Elle kayıt:* Kişi penceresinden unutulan giriş/çıkış eklenir, yanlış kayıt düzeltilir veya silinir. Elle girilen kayıtlar "elle" etiketiyle ve notla görünür, işlem geçmişine yazılır.
 - **Telegram bildirimleri:** Reddedilen geçişlerde mesaj gönderilir; aynı kart için tekrar eden mesajlar sınırlanır.
-- **Güvenlik:** Panel şifresi sunucuda PBKDF2 özeti olarak saklanır, yönetim API'si token gerektirir, giriş denemeleri sınırlıdır.
+- **Aylık e-posta raporu:** Her ayın belirlenen gününde geçen ayın puantajı Excel eki olarak gönderilir (isteğe bağlı).
+- **Birden fazla yönetici:** Her yönetici kendi kullanıcı adı ve şifresiyle girer. *Admin* her şeyi yapar, *Viewer* (ör. muhasebe) yalnızca görüntüler.
+- **Güvenlik:** Şifreler sunucuda PBKDF2 özeti olarak saklanır, yönetim API'si token gerektirir, giriş denemeleri sınırlıdır. Bir yöneticinin şifresi, rolü veya durumu değişince açık oturumları kapanır.
 - **Otomatik yedek:** Her gece 03:00'te tutarlı veritabanı yedeği alınır, en yeni 30 yedek saklanır. Panelden elle yedek alınabilir ve geri yüklenebilir.
 - **İşlem geçmişi:** Panel girişleri, hatalı şifre denemeleri ve tüm yönetim işlemleri kaydedilir.
 
@@ -44,7 +48,7 @@ Gereksinim: [.NET 10 SDK](https://dotnet.microsoft.com/download)
 dotnet run --project cardReader
 ```
 
-Sunucu `http://0.0.0.0:5000` adresinde açılır. Panel: `http://localhost:5000`. İlk giriş şifresi **1234**'tür; panelden değiştirilmesi önerilir.
+Sunucu `http://0.0.0.0:5000` adresinde açılır. Panel: `http://localhost:5000`. İlk giriş: kullanıcı adı **admin**, şifre **1234**. Şifreyi panelden değiştir; diğer kişiler için *Ayarlar → Yöneticiler* bölümünden ayrı hesap aç.
 
 Yayınlamak için:
 
@@ -109,8 +113,14 @@ Tüm ayarlar `cardReader/Web-API/appsettings.json` dosyasındadır.
 | Devices | OfflineWhitelist | true | Cihazların çevrimdışı kart listesi indirmesine izin verir |
 | Devices | OfflineMaxAgeHours | 72 | Bundan eski çevrimdışı kayıtlar kabul edilmez |
 | Attendance | LateToleranceMinutes | 15 | Mesai başlangıcından sonra geç sayılmayan süre |
+| Attendance | WorkDays | 1,2,3,4,5 | Grubu olmayanlar için çalışma günleri (1 = Pazartesi … 7 = Pazar). Devamsızlık yalnızca bu günlerde sayılır |
+| Email | Enabled | false | E-posta raporunu açar |
+| Email | Host / Port / UseSsl | boş / 587 / true | SMTP sunucusu |
+| Email | Username / Password / From | boş | SMTP hesabı ve gönderen adresi |
+| Email | To | boş | Alıcılar, virgülle ayrılır |
+| Email | MonthlyReport / MonthlyReportDay / SendAt | true / 1 / 08:00:00 | Otomatik aylık rapor, gönderim günü ve saati |
 | Backup | Folder / RunAt / RetentionCount | Backups / 03:00:00 / 30 | Yedek klasörü, saati ve tutulacak yedek sayısı |
-| Auth | InitialPin | 1234 | Veritabanında şifre yokken kullanılan ilk şifre |
+| Auth | InitialPin | 1234 | İlk `admin` hesabının şifresi (veritabanında hiç yönetici yokken) |
 | Auth | TokenLifetimeHours | 12 | Panel oturum süresi |
 | Auth | LoginAttemptsPerMinute | 10 | IP başına giriş denemesi sınırı |
 | Telegram | Enabled / BotToken / ChatId | false / boş / boş | Bildirimleri açmak için üçü de dolu olmalı |
@@ -125,6 +135,19 @@ Tüm ayarlar `cardReader/Web-API/appsettings.json` dosyasındadır.
 4. Sunucuyu yeniden başlat ve panelde *Ayarlar → Deneme Mesajı Gönder* ile dene.
 
 > Bot token'ını herkese açık bir depoya gönderme. Gerçek değerleri `appsettings.Development.json` dosyasına ya da ortam değişkenlerine (`Telegram__BotToken`) koyabilirsin.
+
+### E-posta kurulumu
+
+1. `Email` bölümünde `Enabled` değerini `true` yap; `Host`, `Port`, `Username`, `From` ve `To` alanlarını doldur.
+2. Şifreyi depoya yazma; ortam değişkeni olarak ver: `Email__Password`. Gmail kullanıyorsan normal şifre değil, *uygulama şifresi* gerekir (`smtp.gmail.com`, 587).
+3. Sunucuyu yeniden başlat ve *Ayarlar → Geçen Ayın Raporunu Şimdi Gönder* ile dene.
+4. Otomatik rapor her ayın `MonthlyReportDay` gününde `SendAt` saatinden sonra bir kez gönderilir. Sunucu o gün kapalıysa açıldığında gönderilir.
+
+### Puantaj kuralları
+
+- **Gelmedi:** Aktif kişi, çalışma gününde (grubunun günleri, grubu yoksa `Attendance:WorkDays`), tatil değilse ve izinli değilse hiç okutma yapmadıysa. Kişinin eklendiği gün ve önceki günler sayılmaz. Bugün için mesai başlangıcı + tolerans geçince sayılır.
+- **İzinli:** O gün için *İzinler* sayfasında kaydı var.
+- **Eksik çıkış:** Mesai bittikten sonra gün içinde tek okutma varsa ya da yönlü okuyucuda son okutma girişse.
 
 ## Proje yapısı
 
@@ -189,18 +212,22 @@ Cihaz uç noktaları (`X-Device-Key` başlığı ile):
 |---|---|---|
 | POST | `/api/access` | `{ "CardUID": "..." }` → `{ "granted": bool, "message": "...", "userName": "..." }`. `RequireKey` kapalıyken anahtarsız da çalışır |
 | GET | `/api/device/whitelist` | Çevrimdışı mod için yetkili kartlar (her satırda bir UID) |
-| POST | `/api/device/offline-logs` | `[{ "cardUid", "granted", "ageSeconds" }]` çevrimdışı kararlar |
+| POST | `/api/device/offline-logs` | `[{ "cardUid", "granted", "timestamp" }]` çevrimdışı kararlar. Saat bilinmiyorsa `ageSeconds` ya da `timeUnknown: true` |
 
 Panel uç noktaları (`Authorization: Bearer <token>` ile, giriş hariç):
 
 | Yöntem | Yol | Açıklama |
 |---|---|---|
-| POST | `/api/auth/login` | `{ "pin": "..." }` → `{ "token": "..." }` |
-| POST | `/api/auth/change-pin` | Şifre değiştirir, diğer oturumları kapatır |
+| POST | `/api/auth/login` | `{ "username": "...", "pin": "..." }` → `{ "token", "username", "displayName", "role" }` |
+| GET | `/api/auth/me` | Oturumdaki yönetici |
+| POST | `/api/auth/change-pin` | Kendi şifresini değiştirir, diğer oturumlarını kapatır |
+| GET/POST, PUT/DELETE | `/api/admins`, `/api/admins/{id}` | Yöneticiler (yalnızca Admin) |
 | GET | `/api/logs/query?page=&pageSize=&search=&status=&from=&to=&cardUid=&all=` | Sayfalı log sorgusu |
 | GET | `/api/logs/stats` | Toplam, bugün onay/ret |
 | GET | `/api/logs` | Tüm loglar (geriye dönük uyumluluk) |
 | POST | `/api/logs/clear` | Tüm logları siler |
+| POST | `/api/logs/manual` | Elle kayıt: `{ "cardUid", "time", "direction": "In"/"Out"/"", "note" }` |
+| PUT/DELETE | `/api/logs/{id}` | Kaydı düzelt / sil |
 | GET | `/api/live` | Canlı akış (Server-Sent Events) |
 | GET/POST | `/api/users` | Kullanıcı listesi / ekleme |
 | PUT/DELETE | `/api/users/{uid}` | Kullanıcı güncelleme / silme |
@@ -210,6 +237,11 @@ Panel uç noktaları (`Authorization: Bearer <token>` ile, giriş hariç):
 | POST | `/api/devices/{id}/regenerate-key` | Yeni cihaz anahtarı |
 | GET/POST, DELETE | `/api/holidays`, `/api/holidays/{yyyy-MM-dd}` | Tatil günleri |
 | GET | `/api/reports/attendance?from=&to=` | Puantaj raporu |
+| GET | `/api/reports/attendance.xlsx?from=&to=` | Puantaj Excel dosyası |
+| GET | `/api/reports/today` | Bugün gelmeyenler, izinliler, çıkışı eksik olanlar |
+| GET, POST | `/api/reports/email/status`, `/api/reports/email?from=&to=` | E-posta durumu / raporu şimdi gönder (varsayılan geçen ay) |
+| GET | `/api/leaves/types` | İzin türleri |
+| GET/POST, PUT/DELETE | `/api/leaves?from=&to=&cardUid=`, `/api/leaves/{id}` | İzinler |
 | GET | `/api/reports/present` | Şu an içeride olanlar |
 | GET/POST | `/api/backups` | Yedek listesi / elle yedek |
 | GET | `/api/backups/{name}` | Yedeği indir |

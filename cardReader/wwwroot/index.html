@@ -73,7 +73,7 @@
             <div style="margin-left: auto; display: flex; gap: 10px;">
                 <button class="btn-export" id="btnExportFiltered">Tablo (CSV)</button>
                 <button class="btn-export" id="btnExportAll" style="background-color: #17a2b8;">Tümünü İndir (CSV)</button>
-                <button class="btn-del" id="btnClearLogs">Kayıtları Sil</button>
+                <button class="btn-del admin-only" id="btnClearLogs">Kayıtları Sil</button>
             </div>
         </div>
         
@@ -123,7 +123,7 @@
             </div>
 
             <table>
-                <thead><tr><th>Tarih ve Zaman</th><th>Durum</th></tr></thead>
+                <thead><tr><th>Tarih ve Zaman</th><th>Durum</th><th class="admin-only"></th></tr></thead>
                 <tbody id="modalLogsBody"></tbody>
             </table>
         </div>

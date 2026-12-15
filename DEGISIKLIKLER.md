@@ -1,5 +1,34 @@
 # Değişiklikler
 
+## Sürüm 6: Yöneticiler, elle kayıt, izinler, devamsızlık, Excel ve e-posta, kalıcı çevrimdışı kuyruk
+
+**Giriş değişti:** Panel artık kullanıcı adı da soruyor. Mevcut şifre korunur ve **admin** kullanıcısına taşınır; ilk girişte kullanıcı adı `admin`, şifre eskisiyle aynı.
+
+**Birden fazla yönetici**
+- *Ayarlar → Yöneticiler:* yönetici ekleme, rol değiştirme, pasife alma, şifre sıfırlama, silme.
+- Roller: *Admin* (her şey) ve *Viewer* (yalnızca görüntüleme; ör. muhasebe). Viewer için panelde düzenleme düğmeleri gizlenir, sunucu da yazma isteklerini 403 ile reddeder.
+- Şifresi, rolü veya durumu değişen yöneticinin açık oturumları hemen kapanır. Son aktif Admin silinemez veya pasife alınamaz.
+- İşlem geçmişinde *Kim* sütunu var.
+
+**Elle kayıt**
+- Kişi penceresinden unutulan giriş/çıkış eklenir; yanlış kayıt düzeltilir veya silinir. Not yazılabilir.
+- Elle kayıtlar listede "elle" etiketiyle görünür, kimin eklediği saklanır ve işlem geçmişine düşer.
+
+**İzinler ve devamsızlık**
+- Yeni *İzinler* sayfası: yıllık izin, rapor, mazeret izni, ücretsiz izin, görevli, diğer.
+- Puantaj artık gelmeyenleri, izinlileri ve çıkışı eksik olanları da gösteriyor. Özet tabloda *Geç, İzinli, Gelmedi, Eksik Çıkış* sütunları var.
+- Puantaj sayfasında *Bugün* paneli. Eksik çıkışa *Çıkış ekle* ile tek tıkla elle çıkış kaydı girilir.
+- Grubu olmayanların çalışma günleri: `Attendance:WorkDays` (varsayılan Pazartesi–Cuma).
+
+**Excel ve e-posta**
+- Puantaj Excel olarak indiriliyor: *Özet* ve *Günlük* sayfaları, renkli durumlar.
+- İsteğe bağlı aylık e-posta: geçen ayın Excel raporu her ayın belirlenen gününde gönderilir. Ayarlar `Email` bölümünde; şifreyi ortam değişkeniyle ver (`Email__Password`).
+
+**Firmware (yeniden yüklenmeli)**
+- Çevrimdışı kuyruk kalıcı belleğe yazılıyor; elektrik kesilince kaybolmuyor (en fazla 100 kayıt).
+- Cihaz saatini sunucudan alıyor; çevrimdışı kayıtlar gerçek okutma saatiyle gönderiliyor. Saat hiç alınamadan yeniden başlatılmış bir cihazın kaydı "saat belirsiz" notuyla yazılıyor.
+- Eski firmware çalışmaya devam eder; sunucu eski `ageSeconds` biçimini de kabul ediyor.
+
 ## Sürüm 5: Cihazlar, gruplar, canlı panel, çevrimdışı mod
 
 Bu sürümde hem sunucu hem firmware değişiyor. Firmware'in yeni yeri: `cardReader/ESP-32/KartOkuyucu/KartOkuyucu.ino`.

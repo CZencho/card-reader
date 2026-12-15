@@ -24,6 +24,7 @@ let refreshTimer = null;
 
 const userModal = createUserModal({
     onRegistered: () => refresh(),
+    onLogsChanged: () => refresh(),
     noLogsText: 'Kayıt bulunamadı.',
 });
 

@@ -1,7 +1,20 @@
 // Giriş ekranı, çıkış ve şifre değiştirme (her iki sayfada aynı HTML kimlikleri kullanılır)
 import { api, tokenStore, onUnauthorized } from './api.js';
+import { setCurrentUser } from './shell.js';
 
 const $ = (id) => document.getElementById(id);
+const LAST_USER_KEY = 'cardReaderUser';
+
+let currentUser = null;
+
+// Giriş yapan yönetici: { username, displayName, role } (giriş yapılmadıysa null)
+export function getCurrentUser() {
+    return currentUser;
+}
+
+export function isViewer() {
+    return currentUser?.role === 'Viewer';
+}
 
 // Eski sürümün tarayıcıda bıraktığı anahtarlar (şifre artık sunucuda tutuluyor)
 function removeLegacyKeys() {
@@ -16,8 +29,10 @@ export function initAuth({ onAuthenticated }) {
     removeLegacyKeys();
 
     const overlay = $('loginOverlay');
+    const usernameInput = $('usernameInput');
     const pinInput = $('pinInput');
     const pinError = $('pinError');
+    try { usernameInput.value = localStorage.getItem(LAST_USER_KEY) || 'admin'; } catch { usernameInput.value = 'admin'; }
 
     const showLogin = () => {
         // Arka plandaki yenileme tekrar tekrar çağırabilir; yazılan şifre silinmesin
@@ -27,9 +42,15 @@ export function initAuth({ onAuthenticated }) {
         pinInput.focus();
     };
 
-    const enter = () => {
+    const enter = async () => {
         overlay.style.display = 'none';
         pinError.style.display = 'none';
+        try {
+            currentUser = await api.me();
+            setCurrentUser(currentUser);
+        } catch {
+            return; // token geçersizse giriş ekranı açılır
+        }
         onAuthenticated();
     };
 
@@ -38,17 +59,20 @@ export function initAuth({ onAuthenticated }) {
     async function submitLogin() {
         pinError.style.display = 'none';
         try {
-            const result = await api.login(pinInput.value);
+            const username = usernameInput.value.trim() || 'admin';
+            const result = await api.login(username, pinInput.value);
             tokenStore.set(result.token);
+            try { localStorage.setItem(LAST_USER_KEY, username); } catch { /* yok say */ }
             enter();
         } catch (err) {
-            pinError.textContent = err.status === 429 ? err.message : 'Hatalı şifre!';
+            pinError.textContent = err.status === 429 ? err.message : 'Hatalı kullanıcı adı veya şifre!';
             pinError.style.display = 'block';
         }
     }
 
     $('loginButton').addEventListener('click', submitLogin);
     pinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitLogin(); });
+    usernameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') pinInput.focus(); });
 
     $('logoutLink').addEventListener('click', (e) => {
         e.preventDefault();

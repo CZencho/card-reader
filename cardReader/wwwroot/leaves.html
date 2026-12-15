@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>İzinler</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        .container { max-width: 1100px; }
+        .field { display: flex; flex-direction: column; gap: 4px; }
+        .field > span { font-weight: bold; color: #555; font-size: 13px; }
+        .filters { display: flex; gap: 10px; align-items: flex-end; margin-top: 25px; flex-wrap: wrap; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2 class="page-title">İzinler</h2>
+        <p class="hint">İzinli günler puantajda <strong>İzinli</strong> olarak görünür ve devamsızlık sayılmaz. Başlangıç ve bitiş günleri dahildir.</p>
+
+        <div class="form-panel admin-only">
+            <label class="field"><span>Kişi</span><select id="leaveUser" class="form-input" style="min-width: 200px;"></select></label>
+            <label class="field"><span>Tür</span><select id="leaveType" class="form-input"></select></label>
+            <label class="field"><span>Başlangıç</span><input type="date" id="leaveStart" class="form-input"></label>
+            <label class="field"><span>Bitiş</span><input type="date" id="leaveEnd" class="form-input"></label>
+            <label class="field" style="flex: 1; min-width: 180px;"><span>Not</span><input type="text" id="leaveNote" class="form-input" placeholder="İsteğe bağlı"></label>
+            <div style="align-self: flex-end;">
+                <button class="btn" id="saveLeaveBtn">İzin Ekle</button>
+                <button class="btn btn-gray" id="cancelLeaveBtn" hidden>Vazgeç</button>
+            </div>
+        </div>
+
+        <div class="filters">
+            <label class="field"><span>Gösterilen aralık</span><input type="date" id="filterFrom" class="form-input"></label>
+            <label class="field"><span>&nbsp;</span><input type="date" id="filterTo" class="form-input"></label>
+            <input type="text" id="filterText" class="form-input" placeholder="İsim veya UID Ara..." style="width: 200px;">
+        </div>
+
+        <table class="data-table">
+            <thead><tr><th>Kişi</th><th>Tür</th><th>Başlangıç</th><th>Bitiş</th><th>Gün</th><th>Not</th><th class="admin-only" style="width: 150px;"></th></tr></thead>
+            <tbody id="leavesBody"></tbody>
+        </table>
+    </div>
+
+    <script type="module" src="js/pages/leaves.js"></script>
+</body>
+</html>

@@ -5,6 +5,7 @@ const PAGES = [
     { href: 'index.html', title: 'Kayıtlar' },
     { href: 'users.html', title: 'Denetim' },
     { href: 'reports.html', title: 'Puantaj' },
+    { href: 'leaves.html', title: 'İzinler' },
     { href: 'groups.html', title: 'Gruplar' },
     { href: 'devices.html', title: 'Cihazlar' },
     { href: 'settings.html', title: 'Ayarlar' },
@@ -14,8 +15,9 @@ const LOGIN_HTML = `
     <div id="loginOverlay">
         <div class="login-box">
             <h2 style="margin-top:0; color:#333;">Sistem Girişi</h2>
-            <p style="color:#666; font-size:14px;">Panele erişmek için şifreyi giriniz.</p>
-            <input type="password" id="pinInput" placeholder="****">
+            <p style="color:#666; font-size:14px;">Panele erişmek için kullanıcı adı ve şifreyi giriniz.</p>
+            <input type="text" id="usernameInput" placeholder="Kullanıcı adı" autocomplete="username" style="letter-spacing: normal; font-size: 16px; margin-bottom: 0;">
+            <input type="password" id="pinInput" placeholder="****" autocomplete="current-password">
             <button id="loginButton">Giriş Yap</button>
             <p id="pinError" style="color:red; font-size:14px; display:none;">Hatalı şifre!</p>
         </div>
@@ -46,6 +48,7 @@ function navHtml(activeHref) {
         ${links}
         <a href="#" id="logoutLink" class="nav-action nav-logout">Çıkış Yap</a>
         <a href="#" id="changePinLink" class="nav-action nav-pin">Şifre Değiştir</a>
+        <span id="currentUser" class="current-user"></span>
         <span id="liveStatus" class="live-status" title="Canlı akış bağlantısı" hidden>● Canlı</span>
     </nav>`;
 }
@@ -54,6 +57,13 @@ function navHtml(activeHref) {
 export function renderShell(activeHref) {
     document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML + navHtml(activeHref));
     document.body.insertAdjacentHTML('beforeend', PIN_MODAL_HTML);
+}
+
+// Giriş yapan yöneticiyi menüde gösterir; Viewer rolünde değişiklik düğmeleri gizlenir (.admin-only)
+export function setCurrentUser(me) {
+    const label = document.getElementById('currentUser');
+    if (label && me) label.textContent = `${me.displayName || me.username}${me.role === 'Viewer' ? ' (izleyici)' : ''}`;
+    document.body.classList.toggle('role-viewer', !!me && me.role === 'Viewer');
 }
 
 // Menüdeki canlı akış göstergesi (yalnızca canlı akış kullanan sayfalarda görünür)

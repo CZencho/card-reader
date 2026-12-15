@@ -30,8 +30,8 @@
 
     <div class="container">
         
-        <h2>Yeni Kullanıcı Ekle</h2>
-        <div id="addRowsContainer">
+        <h2 class="admin-only">Yeni Kullanıcı Ekle</h2>
+        <div id="addRowsContainer" class="admin-only">
             <div class="add-row" style="margin-bottom: 5px;">
                 <input class="new-fn" type="text" placeholder="Ad" style="width: 25%;">
                 <input class="new-ln" type="text" placeholder="Soyad" style="width: 25%;">
@@ -39,14 +39,14 @@
             </div>
         </div>
         
-        <div style="margin-bottom: 40px;">
+        <div class="admin-only" style="margin-bottom: 40px;">
             <button style="background: #17a2b8;" id="addRowBtn">+ Satır Ekle</button>
             <button style="background: #007bff;" id="saveAllBtn">Hepsini Kaydet</button>
         </div>
 
         <div style="margin-bottom: 10px; display: flex; gap: 10px; align-items: stretch;">
             <input type="text" id="userSearch" placeholder="🔍 İsim, Soyisim veya UID Ara..." style="flex: 1; margin: 0; padding: 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;">
-            <button style="background: #dc3545; margin: 0; padding: 0 20px; font-size: 15px; display: flex; align-items: center; justify-content: center;" id="deleteSelectedBtn">Seçilenleri Sil</button>
+            <button style="background: #dc3545; margin: 0; padding: 0 20px; font-size: 15px; display: flex; align-items: center; justify-content: center;" id="deleteSelectedBtn" class="admin-only">Seçilenleri Sil</button>
         </div>
 
         <table>
@@ -93,7 +93,7 @@
             </div>
 
             <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
-                <thead><tr><th style="padding: 8px; border-bottom: 2px solid #ddd; text-align: left;">Tarih ve Zaman</th><th style="padding: 8px; border-bottom: 2px solid #ddd; text-align: left;">Durum</th></tr></thead>
+                <thead><tr><th style="padding: 8px; border-bottom: 2px solid #ddd; text-align: left;">Tarih ve Zaman</th><th style="padding: 8px; border-bottom: 2px solid #ddd; text-align: left;">Durum</th><th class="admin-only"></th></tr></thead>
                 <tbody id="modalLogsBody"></tbody>
             </table>
         </div>

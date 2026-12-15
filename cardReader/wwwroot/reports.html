@@ -20,6 +20,13 @@
         .on-time { color: #28a745; font-weight: bold; }
         .empty { text-align: center; color: #777; }
         #reportError { color: #dc3545; font-weight: bold; display: none; margin-top: 10px; }
+        .today-grid { display: flex; gap: 15px; flex-wrap: wrap; }
+        .today-box { flex: 1; min-width: 220px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 8px; padding: 10px 15px; }
+        .today-box h4 { margin: 0 0 8px; color: #333; }
+        .today-box ul { margin: 0; padding-left: 18px; color: #444; }
+        .today-box li { margin: 4px 0; }
+        .today-box li.empty-item { list-style: none; margin-left: -18px; color: #888; }
+        .add-exit-btn { background: #fd7e14 !important; padding: 2px 8px !important; font-size: 12px; margin-left: 6px; }
     </style>
 </head>
 <body>
@@ -32,10 +39,21 @@
             <label>Bitiş <input type="date" id="toDate" class="filter-input"></label>
             <button id="loadReportBtn" style="background: #007bff;">Raporu Getir</button>
             <input type="text" id="reportSearch" class="filter-input" placeholder="İsim veya UID Ara..." style="width: 180px;">
-            <button id="exportReportBtn" style="background: #28a745; margin-left: auto;">Günlük Tablo (CSV)</button>
+            <button id="excelReportBtn" style="background: #1d6f42; margin-left: auto;">Excel İndir</button>
+            <button id="exportReportBtn" style="background: #28a745;">CSV</button>
+            <button id="emailReportBtn" class="admin-only" style="background: #6f42c1;" hidden>E-postala</button>
         </div>
         <p class="hint"><strong>Giriş</strong> günün ilk onaylı giriş okutması, <strong>çıkış</strong> son onaylı çıkış okutmasıdır; yönü tanımlanmamış (tek) okuyucularda her okutma ikisi de sayılır. Grubu olan kişilerde grubun saatleri kullanılır. Gece yarısını aşan mesailerde gece okutmaları bir önceki güne yazılır.</p>
         <p id="reportError"></p>
+
+        <div id="todaySection">
+            <h3>Bugün</h3>
+            <div class="today-grid">
+                <div class="today-box"><h4>Gelmeyenler (<span id="todayAbsentCount">0</span>)</h4><ul id="todayAbsent"></ul></div>
+                <div class="today-box"><h4>İzinliler (<span id="todayLeaveCount">0</span>)</h4><ul id="todayLeave"></ul></div>
+                <div class="today-box"><h4>Çıkışı Eksik (<span id="todayMissingCount">0</span>)</h4><ul id="todayMissing"></ul></div>
+            </div>
+        </div>
 
         <div id="presentSection" hidden>
             <h3>Şu An İçeride (<span id="presentCount">0</span>)</h3>
@@ -47,7 +65,7 @@
 
         <h3>Kişi Bazında Özet</h3>
         <table>
-            <thead><tr><th>Kişi</th><th>UID</th><th>Gelinen Gün</th><th>Toplam Süre</th><th>Geç Kalınan Gün</th></tr></thead>
+            <thead><tr><th>Kişi</th><th>UID</th><th>Gelinen Gün</th><th>Toplam Süre</th><th>Geç</th><th>İzinli</th><th>Gelmedi</th><th>Eksik Çıkış</th></tr></thead>
             <tbody id="summaryBody"></tbody>
         </table>
 

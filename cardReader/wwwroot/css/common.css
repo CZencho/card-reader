@@ -9,6 +9,12 @@ nav a.nav-logout { background: #dc3545; margin-right: 20px; }
 nav a.nav-pin { background: #ffc107; color: #333; }
 .live-status { float: left; margin-left: 20px; padding-top: 2px; color: #adb5bd; font-size: 13px; font-weight: bold; }
 .live-status.connected { color: #5dd879; }
+.current-user { float: right; color: #ced4da; font-size: 14px; margin-right: 15px; padding-top: 5px; }
+body.role-viewer .admin-only { display: none !important; }
+.badge-manual { display: inline-block; background: #e2e3f3; color: #383d7c; border-radius: 10px; padding: 1px 7px; font-size: 11px; font-weight: bold; margin-left: 5px; }
+.status-absent { color: #dc3545; font-weight: bold; }
+.status-leave { color: #0c7c99; font-weight: bold; }
+.status-missing { color: #b45f06; font-weight: bold; }
 
 /* Ortak tablo ve form öğeleri (yeni sayfalar) */
 .page-title { color: #333; margin-top: 0; }

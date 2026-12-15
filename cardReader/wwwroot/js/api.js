@@ -108,13 +108,18 @@ function normalizeUser(u) {
 const enc = encodeURIComponent;
 
 export const api = {
-    login: (pin) => request('/api/auth/login', { method: 'POST', body: { pin }, auth: false }),
+    login: (username, pin) => request('/api/auth/login', { method: 'POST', body: { username, pin }, auth: false }),
+    me: () => request('/api/auth/me'),
     changePin: (currentPin, newPin) => request('/api/auth/change-pin', { method: 'POST', body: { currentPin, newPin } }),
 
     // Loglar: { page, pageSize, search, status: 'granted'|'denied', from, to, cardUid, all }
     queryLogs: (params = {}) => request(`/api/logs/query${queryString(params)}`),
     getLogStats: () => request('/api/logs/stats'),
     clearLogs: () => request('/api/logs/clear', { method: 'POST' }),
+    // Elle kayıt: { cardUid, time: "YYYY-MM-DDTHH:mm" (yerel), direction: 'In'|'Out'|'', note }
+    addManualLog: (record) => request('/api/logs/manual', { method: 'POST', body: record }),
+    updateLog: (logId, record) => request(`/api/logs/${enc(logId)}`, { method: 'PUT', body: record }),
+    deleteLog: (logId) => request(`/api/logs/${enc(logId)}`, { method: 'DELETE' }),
 
     getUsers: async () => (await request('/api/users'))
         .map(normalizeUser)
@@ -148,6 +153,21 @@ export const api = {
     // from/to: "YYYY-MM-DD"
     getAttendance: (from, to) => request(`/api/reports/attendance${queryString({ from, to })}`),
     getPresent: () => request('/api/reports/present'),
+    getToday: () => request('/api/reports/today'),
+    downloadAttendanceExcel: (from, to) => request(`/api/reports/attendance.xlsx${queryString({ from, to })}`, { responseType: 'blob' }),
+    getEmailStatus: () => request('/api/reports/email/status'),
+    sendReportEmail: (from, to) => request('/api/reports/email', { method: 'POST', body: { from: from || null, to: to || null } }),
+
+    getLeaveTypes: () => request('/api/leaves/types'),
+    getLeaves: (params = {}) => request(`/api/leaves${queryString(params)}`),
+    createLeave: (leave) => request('/api/leaves', { method: 'POST', body: leave }),
+    updateLeave: (id, leave) => request(`/api/leaves/${enc(id)}`, { method: 'PUT', body: leave }),
+    deleteLeave: (id) => request(`/api/leaves/${enc(id)}`, { method: 'DELETE' }),
+
+    getAdmins: () => request('/api/admins'),
+    createAdmin: (admin) => request('/api/admins', { method: 'POST', body: admin }),
+    updateAdmin: (id, admin) => request(`/api/admins/${enc(id)}`, { method: 'PUT', body: admin }),
+    deleteAdmin: (id) => request(`/api/admins/${enc(id)}`, { method: 'DELETE' }),
 
     getBackups: () => request('/api/backups'),
     createBackup: () => request('/api/backups', { method: 'POST' }),

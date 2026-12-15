@@ -45,6 +45,12 @@ export function formatTime(value) {
     return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+// <input type="datetime-local"> değeri: yerel "YYYY-MM-DDTHH:mm"
+export function toLocalInputValue(value) {
+    const d = value instanceof Date ? value : new Date(value);
+    return `${localDateKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 // "YYYY-MM-DD" -> "GG/AA/YYYY"
 export function formatIsoDate(isoDate) {
     if (!isoDate) return '';

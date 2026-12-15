@@ -27,10 +27,26 @@
 <body>
 
     <div class="container">
+        <section id="adminsSection" class="admin-only">
+            <h2>Yöneticiler</h2>
+            <p class="hint"><strong>Admin</strong> her şeyi yapabilir. <strong>Viewer</strong> yalnızca görüntüler (ör. muhasebe). Her yönetici kendi kullanıcı adı ve şifresiyle girer; işlem geçmişinde kimin ne yaptığı görünür.</p>
+            <div class="form-row">
+                <input type="text" id="adminUsername" class="filter-input" placeholder="Kullanıcı adı" style="width: 150px;">
+                <input type="text" id="adminDisplayName" class="filter-input" placeholder="Ad Soyad" style="width: 180px;">
+                <select id="adminRole" class="filter-input"><option value="Admin">Admin</option><option value="Viewer" selected>Viewer</option></select>
+                <input type="password" id="adminPin" class="filter-input" placeholder="Şifre" style="width: 120px;">
+                <button id="addAdminBtn" style="background: #007bff;">Yönetici Ekle</button>
+            </div>
+            <table>
+                <thead><tr><th>Kullanıcı adı</th><th>Ad</th><th>Rol</th><th>Durum</th><th style="width: 280px;"></th></tr></thead>
+                <tbody id="adminsBody"></tbody>
+            </table>
+        </section>
+
         <section>
             <h2>Tatil Günleri</h2>
             <p class="hint">Bu günlerde kayıtlı kartlarla giriş <strong>Tatil Günü</strong> nedeniyle reddedilir.</p>
-            <div class="form-row">
+            <div class="form-row admin-only">
                 <input type="date" id="holidayDate" class="filter-input">
                 <input type="text" id="holidayName" class="filter-input" placeholder="Açıklama (ör. Cumhuriyet Bayramı)" style="flex: 1; min-width: 220px;">
                 <button id="addHolidayBtn" style="background: #007bff;">Ekle</button>
@@ -50,13 +66,20 @@
   "BotToken": "BotFather'dan alınan token",
   "ChatId": "Mesajların gideceği sohbet kimliği"
 }</pre>
-            <button id="testTelegramBtn" style="background: #17a2b8;">Deneme Mesajı Gönder</button>
+            <button id="testTelegramBtn" class="admin-only" style="background: #17a2b8;">Deneme Mesajı Gönder</button>
+        </section>
+
+        <section>
+            <h2>E-posta Raporu</h2>
+            <p>Durum: <span id="emailStatus" class="status-pill status-off">Yükleniyor...</span> <span id="emailInfo" class="hint"></span></p>
+            <p class="hint">Her ayın belirlenen gününde bir önceki ayın puantaj raporu Excel eki olarak gönderilir. Ayarlar sunucudaki <code>Web-API/appsettings.json</code> dosyasındaki <code>Email</code> bölümünden yapılır (SMTP sunucusu, gönderen, alıcılar).</p>
+            <button id="sendEmailBtn" class="admin-only" style="background: #6f42c1;">Geçen Ayın Raporunu Şimdi Gönder</button>
         </section>
 
         <section>
             <h2>Yedekler</h2>
             <p class="hint">Veritabanı her gece otomatik yedeklenir. Geri yükleme öncesinde mevcut durumun da yedeği alınır; yönetici şifresi değişmez.</p>
-            <button id="createBackupBtn" style="background: #007bff;">Şimdi Yedek Al</button>
+            <button id="createBackupBtn" class="admin-only" style="background: #007bff;">Şimdi Yedek Al</button>
             <table>
                 <thead><tr><th>Yedek</th><th>Boyut</th><th style="width: 220px;"></th></tr></thead>
                 <tbody id="backupsBody"></tbody>
@@ -67,7 +90,7 @@
             <h2>İşlem Geçmişi</h2>
             <p class="hint">Panel girişleri ve yönetim işlemleri (kullanıcı, grup, cihaz, tatil, yedek değişiklikleri).</p>
             <table>
-                <thead><tr><th style="width: 170px;">Zaman</th><th>İşlem</th><th>Ayrıntı</th><th style="width: 120px;">IP</th></tr></thead>
+                <thead><tr><th style="width: 150px;">Zaman</th><th style="width: 110px;">Kim</th><th>İşlem</th><th>Ayrıntı</th><th style="width: 110px;">IP</th></tr></thead>
                 <tbody id="auditBody"></tbody>
             </table>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
