@@ -38,8 +38,8 @@ jobs:
           DOTNET_USE_POLLING_FILE_WATCHER: 'true'
         run: dotnet test cardReader.slnx --configuration Release --no-build --logger "console;verbosity=normal" --logger "trx"
 
-      - name: Başarısız testleri raporla
-        if: failure()
+      - name: Test sonuçlarını raporla
+        if: always()
         run: python3 .github/scripts/trx_annotations.py
 
   firmware:
