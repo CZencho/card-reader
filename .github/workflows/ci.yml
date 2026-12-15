@@ -1,0 +1,69 @@
+# Her gönderimde sunucuyu derler ve testleri çalıştırır, ESP32 firmware'ini derler.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  server:
+    name: Sunucu (derleme ve testler)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Paketleri indir
+        run: dotnet restore cardReader.slnx
+
+      - name: Derle
+        run: dotnet build cardReader.slnx --configuration Release --no-restore
+
+      - name: Testleri çalıştır
+        run: dotnet test cardReader.slnx --configuration Release --no-build --logger "console;verbosity=normal"
+
+  firmware:
+    name: ESP32 firmware (derleme)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: varsayilan
+            flags: ''
+          - name: lcd-ekranli
+            flags: '-DEKRAN_VAR=1'
+          - name: buzzersiz
+            flags: '-DBUZZER_VAR=0'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Ön bellek (ESP32 çekirdeği ve kütüphaneler)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-esp32-${{ hashFiles('.github/workflows/ci.yml') }}
+
+      - name: ESP32 çekirdeği ve kütüphaneleri kur
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+          arduino-cli lib install "MFRC522" "ArduinoJson" "WiFiManager" "LiquidCrystal I2C"
+
+      - name: Derle (${{ matrix.name }})
+        run: |
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32 \
+            --warnings default \
+            --build-property "compiler.cpp.extra_flags=${{ matrix.flags }}" \
+            cardReader/ESP-32/KartOkuyucu

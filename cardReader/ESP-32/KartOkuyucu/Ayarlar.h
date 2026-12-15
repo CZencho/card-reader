@@ -3,8 +3,13 @@
 #pragma once
 
 // --- İsteğe bağlı donanım (1 = var, 0 = yok) ---
+// (#ifndef: otomatik derlemede -DEKRAN_VAR=1 gibi dışarıdan da verilebilsin diye)
+#ifndef BUZZER_VAR
 #define BUZZER_VAR 1   // Aktif buzzer (kendi osilatörü olan, HIGH verince öten tip)
+#endif
+#ifndef EKRAN_VAR
 #define EKRAN_VAR 0    // 16x2 I2C LCD ekran. 1 yaparsan "LiquidCrystal I2C" kütüphanesi gerekir.
+#endif
 
 // --- RFID-RC522 (SPI: SCK 18, MOSI 23, MISO 19) ---
 #define RST_PIN 22
