@@ -31,7 +31,7 @@ void setup() {
   mfrc522.PCD_Init();
   Serial.println("[SYSTEM] RFID-RC522 Modulu basariyla baslatildi.");
 
-  beyazListeyiYukle();
+  cevrimdisiModuBaslat();
 
   // Ağ bağlantısı: kayıtlı ağa bağlanır, bağlanamazsa kurulum ağını açar
   wifiBaglan();

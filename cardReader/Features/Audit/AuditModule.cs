@@ -4,7 +4,7 @@ using CardReaderAPI.Infrastructure;
 
 namespace CardReaderAPI.Features.Audit
 {
-    public sealed record AuditEntry(DateTime TimeUtc, string Action, string? Details, string? Ip);
+    public sealed record AuditEntry(DateTime TimeUtc, string Action, string? Details, string? Ip, string? AdminName);
 
     public sealed class AuditRepository
     {
@@ -15,11 +15,12 @@ namespace CardReaderAPI.Features.Audit
             _db = db;
         }
 
-        public void Add(DateTimeOffset timeUtc, string action, string? details, string? ip)
+        public void Add(DateTimeOffset timeUtc, string action, string? details, string? ip, string? adminName = null)
         {
             using var connection = _db.Open();
             using var cmd = connection.CreateCommand();
-            cmd.CommandText = "INSERT INTO AuditLogs (TimeUtc, Action, Details, Ip) VALUES (@time, @action, @details, @ip)";
+            cmd.CommandText = "INSERT INTO AuditLogs (TimeUtc, Action, Details, Ip, AdminName) VALUES (@time, @action, @details, @ip, @admin)";
+            cmd.Parameters.AddWithValue("@admin", DbValues.OrNull(adminName));
             cmd.Parameters.AddWithValue("@time", DbValues.FromUtc(timeUtc));
             cmd.Parameters.AddWithValue("@action", action);
             cmd.Parameters.AddWithValue("@details", DbValues.OrNull(details));
@@ -37,7 +38,7 @@ namespace CardReaderAPI.Features.Audit
             var total = Convert.ToInt32(count.ExecuteScalar());
 
             using var cmd = connection.CreateCommand();
-            cmd.CommandText = "SELECT TimeUtc, Action, Details, Ip FROM AuditLogs ORDER BY AuditId DESC LIMIT @limit OFFSET @offset";
+            cmd.CommandText = "SELECT TimeUtc, Action, Details, Ip, AdminName FROM AuditLogs ORDER BY AuditId DESC LIMIT @limit OFFSET @offset";
             cmd.Parameters.AddWithValue("@limit", pageSize);
             cmd.Parameters.AddWithValue("@offset", (page - 1) * pageSize);
 
@@ -48,7 +49,8 @@ namespace CardReaderAPI.Features.Audit
                     DbValues.ReadUtc(reader, 0),
                     reader.GetString(1),
                     DbValues.ReadNullableString(reader, 2),
-                    DbValues.ReadNullableString(reader, 3)));
+                    DbValues.ReadNullableString(reader, 3),
+                    DbValues.ReadNullableString(reader, 4)));
             }
             return (items, total);
         }
@@ -68,12 +70,14 @@ namespace CardReaderAPI.Features.Audit
             _logger = logger;
         }
 
-        public void Record(HttpContext? http, string action, string? details = null)
+        // adminName verilmezse giriş yapmış yöneticinin kullanıcı adı yazılır
+        public void Record(HttpContext? http, string action, string? details = null, string? adminName = null)
         {
             try
             {
                 var ip = http?.Connection.RemoteIpAddress?.ToString();
-                _repository.Add(_time.GetUtcNow(), action, string.IsNullOrWhiteSpace(details) ? null : details, ip);
+                var who = adminName ?? http?.User.FindFirst("name")?.Value;
+                _repository.Add(_time.GetUtcNow(), action, string.IsNullOrWhiteSpace(details) ? null : details, ip, who);
             }
             catch (Exception ex)
             {

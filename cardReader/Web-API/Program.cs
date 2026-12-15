@@ -1,10 +1,13 @@
 using CardReaderAPI.Features.Access;
+using CardReaderAPI.Features.Admins;
 using CardReaderAPI.Features.Audit;
 using CardReaderAPI.Features.Auth;
 using CardReaderAPI.Features.Backups;
 using CardReaderAPI.Features.Devices;
+using CardReaderAPI.Features.Email;
 using CardReaderAPI.Features.Groups;
 using CardReaderAPI.Features.Holidays;
+using CardReaderAPI.Features.Leaves;
 using CardReaderAPI.Features.Live;
 using CardReaderAPI.Features.Logs;
 using CardReaderAPI.Features.Notifications;
@@ -40,6 +43,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<DatabaseBackupServ
 
 // Özellik modülleri
 builder.Services.AddAuditFeature();
+builder.Services.AddAdminsFeature();
 builder.Services.AddUsersFeature();
 builder.Services.AddGroupsFeature();
 builder.Services.AddDevicesFeature(builder.Configuration);
@@ -50,7 +54,9 @@ builder.Services.AddHolidaysFeature();
 builder.Services.AddNotificationsFeature(builder.Configuration);
 builder.Services.AddLiveFeature();
 builder.Services.AddPhotosFeature();
+builder.Services.AddLeavesFeature();
 builder.Services.AddReportsFeature(builder.Configuration);
+builder.Services.AddEmailFeature(builder.Configuration);
 
 var app = builder.Build();
 
@@ -72,8 +78,12 @@ app.MapAccessEndpoints();
 app.MapAuthEndpoints();
 
 // Yönetim paneli uç noktaları: geçerli token gerektirir.
+// Viewer rolündeki yöneticiler yalnızca okuyabilir (AdminWriteFilter).
 // .Audited(...) ile işaretlenen işlemler işlem geçmişine yazılır.
-var admin = app.MapGroup("/api").RequireAuthorization().AddEndpointFilter<AuditFilter>();
+var admin = app.MapGroup("/api")
+    .RequireAuthorization()
+    .AddEndpointFilter<AdminWriteFilter>()
+    .AddEndpointFilter<AuditFilter>();
 admin.MapUserEndpoints();
 admin.MapPhotoEndpoints();
 admin.MapGroupEndpoints();
@@ -82,7 +92,10 @@ admin.MapLogEndpoints();
 admin.MapLiveEndpoints();
 admin.MapHolidayEndpoints();
 admin.MapNotificationEndpoints();
+admin.MapLeaveEndpoints();
 admin.MapReportEndpoints();
+admin.MapEmailEndpoints();
+admin.MapAdminEndpoints(builder.Configuration.GetValue("Auth:MinPinLength", 4));
 admin.MapBackupEndpoints();
 admin.MapAuditEndpoints();
 

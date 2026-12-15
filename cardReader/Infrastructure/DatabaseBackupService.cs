@@ -86,8 +86,8 @@ namespace CardReaderAPI.Infrastructure
             return File.Exists(path) ? path : null;
         }
 
-        // Yedeği geri yükler. Önce mevcut durumun yedeği alınır. Yönetici şifresi ve oturum anahtarı
-        // (Settings tablosu) korunur; böylece geri yüklemeden sonra mevcut şifreyle giriş yapılabilir.
+        // Yedeği geri yükler. Önce mevcut durumun yedeği alınır. Yönetici hesapları ve ayarlar
+        // (Admins ve Settings tabloları) korunur; böylece geri yüklemeden sonra mevcut şifrelerle giriş yapılabilir.
         public string? Restore(string name)
         {
             var resolved = ResolvePath(name);
@@ -103,7 +103,7 @@ namespace CardReaderAPI.Infrastructure
 
                 using (var live = _db.Open())
                 {
-                    var settings = ReadSettings(live);
+                    var preserved = Snapshot(live);
 
                     var backupConnectionString = new SqliteConnectionStringBuilder
                     {
@@ -120,7 +120,7 @@ namespace CardReaderAPI.Infrastructure
 
                     // Eski yedeklerde eksik olabilecek tablo ve sütunlar eklenir
                     _initializer.Initialize();
-                    WriteSettings(live, settings);
+                    RestoreSnapshot(live, preserved);
                 }
 
                 SqliteConnection.ClearAllPools();
@@ -133,26 +133,56 @@ namespace CardReaderAPI.Infrastructure
             }
         }
 
-        private static List<(string Key, string Value)> ReadSettings(SqliteConnection connection)
-        {
-            var settings = new List<(string, string)>();
-            using var cmd = connection.CreateCommand();
-            cmd.CommandText = "SELECT Key, Value FROM Settings";
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read()) settings.Add((reader.GetString(0), reader.GetString(1)));
-            return settings;
-        }
+        // Geri yüklemede korunan tablolar: yönetici hesapları ve ayarlar (şifreler, oturum anahtarı)
+        private static readonly string[] PreservedTables = { "Settings", "Admins" };
 
-        private static void WriteSettings(SqliteConnection connection, List<(string Key, string Value)> settings)
+        private sealed record TableSnapshot(string Table, List<string> Columns, List<object[]> Rows);
+
+        private static List<TableSnapshot> Snapshot(SqliteConnection connection)
         {
-            foreach (var (key, value) in settings)
+            var snapshots = new List<TableSnapshot>();
+            foreach (var table in PreservedTables)
             {
                 using var cmd = connection.CreateCommand();
-                cmd.CommandText = "INSERT INTO Settings (Key, Value) VALUES (@key, @value) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value";
-                cmd.Parameters.AddWithValue("@key", key);
-                cmd.Parameters.AddWithValue("@value", value);
-                cmd.ExecuteNonQuery();
+                cmd.CommandText = $"SELECT * FROM {table}";
+                using var reader = cmd.ExecuteReader();
+                var columns = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToList();
+                var rows = new List<object[]>();
+                while (reader.Read())
+                {
+                    var values = new object[reader.FieldCount];
+                    reader.GetValues(values);
+                    rows.Add(values);
+                }
+                snapshots.Add(new TableSnapshot(table, columns, rows));
             }
+            return snapshots;
+        }
+
+        private static void RestoreSnapshot(SqliteConnection connection, List<TableSnapshot> snapshots)
+        {
+            using var transaction = connection.BeginTransaction();
+            foreach (var snapshot in snapshots)
+            {
+                using (var clear = connection.CreateCommand())
+                {
+                    clear.Transaction = transaction;
+                    clear.CommandText = $"DELETE FROM {snapshot.Table}";
+                    clear.ExecuteNonQuery();
+                }
+
+                var columnList = string.Join(", ", snapshot.Columns);
+                var parameterList = string.Join(", ", snapshot.Columns.Select((_, i) => "@p" + i));
+                foreach (var row in snapshot.Rows)
+                {
+                    using var insert = connection.CreateCommand();
+                    insert.Transaction = transaction;
+                    insert.CommandText = $"INSERT INTO {snapshot.Table} ({columnList}) VALUES ({parameterList})";
+                    for (var i = 0; i < row.Length; i++) insert.Parameters.AddWithValue("@p" + i, row[i]);
+                    insert.ExecuteNonQuery();
+                }
+            }
+            transaction.Commit();
         }
 
         // Elle de çağrılabilir; oluşturulan yedeğin adını döndürür.

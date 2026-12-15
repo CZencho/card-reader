@@ -10,9 +10,11 @@ using Microsoft.Extensions.Options;
 
 namespace CardReaderAPI.Features.Access
 {
-    // Cihazın çevrimdışıyken gönderdiği karar. AgeSeconds: kararın kaç saniye önce verildiği
-    // (cihazda gerçek saat olmadığı için zaman göreli gönderilir).
-    public sealed record OfflineLogEntry(string? CardUid, bool Granted, long AgeSeconds);
+    // Cihazın çevrimdışıyken gönderdiği karar. Zaman üç biçimden biriyle gelir:
+    //   Timestamp: Unix saniyesi (cihaz saati sunucudan ayarlanmışsa)
+    //   AgeSeconds: kararın kaç saniye önce verildiği (aynı çalışma oturumunda)
+    //   TimeUnknown: cihaz arada yeniden başladı ve saati bilinmiyor; gönderim anı kullanılır
+    public sealed record OfflineLogEntry(string? CardUid, bool Granted, long? AgeSeconds = null, long? Timestamp = null, bool TimeUnknown = false);
 
     // Cihazın sunucuya ulaşamadığında kullanacağı yetkili kart listesi.
     // Saat ve tatil kuralları uygulanmaz; yalnızca aktif, süresi geçmemiş ve bu kapıya izni olan kartlar.
@@ -46,6 +48,7 @@ namespace CardReaderAPI.Features.Access
     public static class AccessModule
     {
         public const int MaxOfflineEntries = 500;
+        public const string ServerTimeHeader = "X-Server-Time";
 
         // Geçiş özelliğinin servisleri. Yeni kural eklemek için buraya bir satır eklenir.
         public static IServiceCollection AddAccessFeature(this IServiceCollection services)
@@ -70,7 +73,7 @@ namespace CardReaderAPI.Features.Access
             // Firmware ile sözleşme: POST /api/access  { "CardUID": "..." }
             //   -> { "granted": bool, "message": "...", "userName": "..." }
             // Anahtarsız istekler Devices:RequireKey kapalıyken kabul edilir (eski firmware).
-            app.MapPost("/api/access", (CardRequest request, HttpContext http, DeviceAuthenticator devices, AccessService access) =>
+            app.MapPost("/api/access", (CardRequest request, HttpContext http, DeviceAuthenticator devices, AccessService access, TimeProvider time) =>
             {
                 var auth = devices.Authenticate(http, allowAnonymous: true);
                 if (auth.Status == DeviceAuthStatus.Rejected)
@@ -84,14 +87,25 @@ namespace CardReaderAPI.Features.Access
                 }
 
                 var decision = access.Evaluate(request.CardUID, auth.Device);
-                return Results.Ok(new { granted = decision.Granted, message = decision.Message, userName = decision.UserName });
+
+                // serverTime: cihaz saatini ayarlamak için (çevrimdışı kayıtların zamanı)
+                return Results.Ok(new
+                {
+                    granted = decision.Granted,
+                    message = decision.Message,
+                    userName = decision.UserName,
+                    serverTime = time.GetUtcNow().ToUnixTimeSeconds(),
+                });
             }).AllowAnonymous();
 
             // Çevrimdışı mod için yetkili kart listesi (her satırda bir UID)
-            app.MapGet("/api/device/whitelist", (HttpContext http, DeviceAuthenticator devices, OfflineWhitelist whitelist, IOptionsMonitor<DevicesOptions> options) =>
+            app.MapGet("/api/device/whitelist", (HttpContext http, DeviceAuthenticator devices, OfflineWhitelist whitelist, IOptionsMonitor<DevicesOptions> options, TimeProvider time) =>
             {
                 var auth = devices.Authenticate(http, allowAnonymous: false);
                 if (auth.Device is null) return Results.Unauthorized();
+
+                // Cihaz açılışta bu listeyi ister; saatini de buradan ayarlar
+                http.Response.Headers[ServerTimeHeader] = time.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
 
                 var uids = options.CurrentValue.OfflineWhitelist ? whitelist.GetAllowedUids(auth.Device) : new List<string>();
                 return Results.Text(string.Join("\n", uids), "text/plain; charset=utf-8");
@@ -110,12 +124,32 @@ namespace CardReaderAPI.Features.Access
 
                 foreach (var entry in entries)
                 {
-                    if (string.IsNullOrWhiteSpace(entry.CardUid) || entry.AgeSeconds < 0) continue;
+                    if (string.IsNullOrWhiteSpace(entry.CardUid)) continue;
 
-                    var age = TimeSpan.FromSeconds(entry.AgeSeconds);
-                    if (age > maxAge) continue;
+                    DateTimeOffset when;
+                    var timeUnknown = false;
+                    if (entry.Timestamp is > 0)
+                    {
+                        when = DateTimeOffset.FromUnixTimeSeconds(entry.Timestamp.Value);
+                        if (when > now) when = now;   // cihaz saati ileri gitmişse
+                    }
+                    else if (entry.AgeSeconds is >= 0)
+                    {
+                        when = now - TimeSpan.FromSeconds(entry.AgeSeconds.Value);
+                    }
+                    else if (entry.TimeUnknown)
+                    {
+                        when = now;
+                        timeUnknown = true;
+                    }
+                    else
+                    {
+                        continue;
+                    }
 
-                    access.RecordOffline(entry.CardUid.Trim(), auth.Device, entry.Granted, now - age);
+                    if (now - when > maxAge) continue;
+
+                    access.RecordOffline(entry.CardUid.Trim(), auth.Device, entry.Granted, when, timeUnknown);
                     accepted++;
                 }
 

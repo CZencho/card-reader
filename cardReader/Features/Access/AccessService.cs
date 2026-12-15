@@ -58,10 +58,13 @@ namespace CardReaderAPI.Features.Access
         }
 
         // Cihazın sunucuya ulaşamadığı sırada kendi listesiyle verdiği kararı kaydeder
-        public void RecordOffline(string cardUid, AccessDevice device, bool granted, DateTimeOffset timeUtc)
+        // timeUnknown: cihaz arada yeniden başladığı için gerçek zaman bilinmiyor (gönderim anı yazılır)
+        public void RecordOffline(string cardUid, AccessDevice device, bool granted, DateTimeOffset timeUtc, bool timeUnknown = false)
         {
             var user = _users.FindByCardUid(cardUid);
-            Record(cardUid, user, device, granted, granted ? AccessDecision.OfflineGranted : AccessDecision.OfflineDenied, timeUtc);
+            var reason = granted ? AccessDecision.OfflineGranted : AccessDecision.OfflineDenied;
+            if (timeUnknown) reason += " (saat belirsiz)";
+            Record(cardUid, user, device, granted, reason, timeUtc);
         }
 
         private void Record(string cardUid, AccessUser? user, AccessDevice? device, bool granted, string reason, DateTimeOffset timeUtc)

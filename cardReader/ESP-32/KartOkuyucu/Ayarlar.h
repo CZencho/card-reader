@@ -37,7 +37,7 @@ const unsigned long KURULUM_ZAMAN_ASIMI_SN = 180;     // Kurulum sayfası bu sü
 const int SUNUCU_ZAMAN_ASIMI_MS = 3000;                     // Bu sürede cevap gelmezse çevrimdışı karar verilir
 const unsigned long BEYAZ_LISTE_YENILEME_MS = 5UL * 60 * 1000; // Yetkili kart listesi 5 dakikada bir güncellenir
 const unsigned long KUYRUK_GONDERME_MS = 30UL * 1000;        // Çevrimdışı kayıtlar 30 saniyede bir gönderilmeye çalışılır
-const int CEVRIMDISI_KUYRUK_BOYUTU = 50;                     // RAM'de tutulan en fazla çevrimdışı kayıt
+const int CEVRIMDISI_KUYRUK_BOYUTU = 100;                    // Kalıcı hafızada tutulan en fazla çevrimdışı kayıt
 
 // --- Sonuç gösterimi ---
 const unsigned long SONUC_GOSTERME_MS = 2000;   // LED (ve ileride kapı kilidi) açık kalma süresi

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using CardReaderAPI.Infrastructure;
 using CardReaderAPI.AppSettings;
+using CardReaderAPI.Features.Admins;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -40,8 +41,7 @@ namespace CardReaderAPI.Features.Auth
         }
     }
 
-    // Token imza anahtarını veritabanında saklar. Şifre değişince anahtar yenilenir
-    // ve diğer tarayıcılardaki eski oturumlar geçersiz olur.
+    // Token imza anahtarını veritabanında saklar. Rotate() tüm oturumları kapatır.
     public sealed class SigningKeyStore
     {
         private const string SettingKey = "JwtSigningKey";
@@ -81,41 +81,63 @@ namespace CardReaderAPI.Features.Auth
 
     public sealed class AuthService
     {
-        private const string PinSettingKey = "AdminPinHash";
+        // Eski sürümde tek yönetici şifresi burada tutuluyordu; ilk açılışta "admin" hesabına taşınır
+        private const string LegacyPinSettingKey = "AdminPinHash";
+        public const string DefaultUsername = "admin";
 
         private readonly SettingsRepository _settings;
         private readonly SigningKeyStore _keys;
+        private readonly AdminRepository _admins;
         private readonly AuthOptions _options;
+        private readonly TimeProvider _time;
 
-        public AuthService(SettingsRepository settings, SigningKeyStore keys, IOptions<AuthOptions> options)
+        public AuthService(SettingsRepository settings, SigningKeyStore keys, AdminRepository admins, IOptions<AuthOptions> options, TimeProvider time)
         {
             _settings = settings;
             _keys = keys;
+            _admins = admins;
             _options = options.Value;
+            _time = time;
         }
 
-        // Veritabanında şifre yoksa varsayılan şifreyi (1234) yazar
+        // Hiç yönetici yoksa "admin" hesabını oluşturur. Eski tek şifre varsa o kullanılır, yoksa varsayılan (1234).
         public void EnsureInitialized()
         {
-            _settings.GetOrAdd(PinSettingKey, () => PinHasher.Hash(_options.InitialPin));
+            if (_admins.Count() > 0) return;
+
+            var hash = _settings.Get(LegacyPinSettingKey) ?? PinHasher.Hash(_options.InitialPin);
+            _admins.Create(DefaultUsername, "Yönetici", AdminRoles.Admin, hash, _time.GetUtcNow());
         }
 
-        public bool VerifyPin(string? pin)
+        // Kullanıcı adı boşsa "admin" kabul edilir (eski panel ve testlerle uyumluluk)
+        public AdminAccount? Authenticate(string? username, string? pin)
         {
-            if (string.IsNullOrEmpty(pin)) return false;
+            if (string.IsNullOrEmpty(pin)) return null;
 
-            var stored = _settings.Get(PinSettingKey);
-            return stored is not null && PinHasher.Verify(pin, stored);
+            var admin = _admins.FindByUsername(string.IsNullOrWhiteSpace(username) ? DefaultUsername : username);
+            return admin is { IsActive: true } && PinHasher.Verify(pin, admin.PinHash) ? admin : null;
         }
 
-        public void ChangePin(string newPin)
+        public bool VerifyPin(long adminId, string? pin)
         {
-            _settings.Set(PinSettingKey, PinHasher.Hash(newPin));
-            _keys.Rotate();
+            var admin = _admins.Find(adminId);
+            return admin is { IsActive: true } && !string.IsNullOrEmpty(pin) && PinHasher.Verify(pin, admin.PinHash);
         }
 
-        public IssuedToken IssueToken()
+        // Şifre değişince bu yöneticinin diğer oturumları kapanır (güvenlik damgası yenilenir)
+        public void ChangePin(long adminId, string newPin) => _admins.SetPin(adminId, PinHasher.Hash(newPin));
+
+        // Token geçerli mi: yönetici hâlâ aktif ve güvenlik damgası değişmemiş olmalı
+        public bool IsSessionValid(long adminId, string? stamp)
         {
+            var admin = _admins.Find(adminId);
+            return admin is { IsActive: true } && admin.SecurityStamp == stamp;
+        }
+
+        public IssuedToken IssueToken(long adminId)
+        {
+            var admin = _admins.Find(adminId) ?? throw new InvalidOperationException("Yönetici bulunamadı.");
+
             // Token doğrulaması sistem saatiyle yapıldığı için burada da sistem saati kullanılır
             var now = DateTimeOffset.UtcNow;
             var expiresAt = now.AddHours(_options.TokenLifetimeHours);
@@ -129,8 +151,11 @@ namespace CardReaderAPI.Features.Auth
                 Expires = expiresAt.UtcDateTime,
                 Subject = new ClaimsIdentity(new[]
                 {
-                    new Claim("sub", "admin"),
-                    new Claim("role", "admin"),
+                    new Claim(AdminClaims.Id, admin.AdminId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                    new Claim(AdminClaims.Username, admin.Username),
+                    new Claim(AdminClaims.DisplayName, admin.DisplayName),
+                    new Claim(AdminClaims.Role, admin.Role),
+                    new Claim(AdminClaims.Stamp, admin.SecurityStamp),
                 }),
                 SigningCredentials = new SigningCredentials(_keys.Current, SecurityAlgorithms.HmacSha256),
             };

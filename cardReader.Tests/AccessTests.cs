@@ -31,7 +31,8 @@ namespace CardReader.Tests
 
             var body = await (await app.CreateClient().ReadCardAsync("A1B2C3D4")).ReadJsonAsync();
             var names = body.EnumerateObject().Select(p => p.Name).OrderBy(n => n).ToArray();
-            Assert.Equal(new[] { "granted", "message", "userName" }, names);
+            Assert.Equal(new[] { "granted", "message", "serverTime", "userName" }, names);
+            Assert.Equal(new DateTimeOffset(2026, 1, 15, 12, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds(), body.GetProperty("serverTime").GetInt64());
             Assert.Equal("Ayşe Yılmaz", body.GetProperty("userName").GetString());
         }
 

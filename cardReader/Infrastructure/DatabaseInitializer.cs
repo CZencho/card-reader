@@ -74,6 +74,27 @@ namespace CardReaderAPI.Infrastructure
                     Details TEXT,
                     Ip TEXT
                 );
+
+                CREATE TABLE IF NOT EXISTS Admins (
+                    AdminId INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    DisplayName TEXT NOT NULL,
+                    Role TEXT NOT NULL,
+                    IsActive INTEGER NOT NULL DEFAULT 1,
+                    PinHash TEXT NOT NULL,
+                    SecurityStamp TEXT NOT NULL,
+                    CreatedUtc TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS Leaves (
+                    LeaveId INTEGER PRIMARY KEY AUTOINCREMENT,
+                    UserId INTEGER NOT NULL,
+                    StartDate TEXT NOT NULL,
+                    EndDate TEXT NOT NULL,
+                    Type TEXT NOT NULL,
+                    Note TEXT,
+                    CreatedUtc TEXT NOT NULL
+                );
             ";
             command.ExecuteNonQuery();
 
@@ -92,10 +113,22 @@ namespace CardReaderAPI.Infrastructure
             AddColumnIfMissing(connection, "AccessLogs", "DeviceId", "INTEGER");
             AddColumnIfMissing(connection, "AccessLogs", "Direction", "TEXT");
 
+            // Elle eklenen / düzeltilen kayıtlar
+            AddColumnIfMissing(connection, "AccessLogs", "IsManual", "INTEGER NOT NULL DEFAULT 0");
+            AddColumnIfMissing(connection, "AccessLogs", "Note", "TEXT");
+            AddColumnIfMissing(connection, "AccessLogs", "EditedBy", "TEXT");
+
+            // İşlemi yapan yönetici
+            AddColumnIfMissing(connection, "AuditLogs", "AdminName", "TEXT");
+
+            // Kullanıcının eklendiği an (devamsızlık bu günden itibaren sayılır; eski kullanıcılarda boş)
+            AddColumnIfMissing(connection, "Users", "CreatedUtc", "TEXT");
+
             command.CommandText = @"
                 CREATE INDEX IF NOT EXISTS IX_AccessLogs_AccessTime ON AccessLogs (AccessTime);
                 CREATE INDEX IF NOT EXISTS IX_AccessLogs_CardUid ON AccessLogs (CardUid);
                 CREATE INDEX IF NOT EXISTS IX_AccessLogs_UserId ON AccessLogs (UserId, AccessTime);
+                CREATE INDEX IF NOT EXISTS IX_Leaves_UserId ON Leaves (UserId, StartDate);
             ";
             command.ExecuteNonQuery();
 

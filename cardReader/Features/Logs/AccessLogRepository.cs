@@ -4,8 +4,8 @@ using Microsoft.Data.Sqlite;
 
 namespace CardReaderAPI.Features.Logs
 {
-    // Panele gönderilen log satırı (JSON: cardUid, accessTime, isGranted, reason, userName, deviceName, direction)
-    // accessTime UTC olarak işaretli gönderilir (sonu "Z"), tarayıcı kendi saat dilimine çevirir.
+    // Panele gönderilen log satırı (JSON: logId, cardUid, accessTime, isGranted, reason, userName, deviceName,
+    // direction, isManual, note). accessTime UTC olarak işaretli gönderilir (sonu "Z").
     public sealed record AccessLogItem(
         string CardUid,
         DateTime AccessTime,
@@ -13,7 +13,12 @@ namespace CardReaderAPI.Features.Logs
         string Reason,
         string UserName,
         string? DeviceName = null,
-        string? Direction = null);
+        string? Direction = null,
+        long LogId = 0,
+        bool IsManual = false,
+        string? Note = null);
+
+    public sealed record LogRecord(long LogId, string CardUid, long? UserId, DateTime AccessTimeUtc, bool IsGranted, string? Direction, bool IsManual);
 
     // Puantaj hesabı için onaylanmış geçiş (kullanıcı yoksa ad alanları null)
     public sealed record GrantedAccess(
@@ -55,7 +60,7 @@ namespace CardReaderAPI.Features.Logs
             LEFT JOIN Devices D ON D.DeviceId = L.DeviceId";
 
         private const string ItemColumns =
-            "L.CardUid, L.AccessTime, L.IsGranted, L.Reason, U.FirstName, U.LastName, D.Name, L.Direction";
+            "L.CardUid, L.AccessTime, L.IsGranted, L.Reason, U.FirstName, U.LastName, D.Name, L.Direction, L.LogId, L.IsManual, L.Note";
 
         private readonly SqliteConnectionFactory _db;
 
@@ -72,13 +77,20 @@ namespace CardReaderAPI.Features.Logs
             string reason,
             DateTimeOffset accessTimeUtc,
             long? deviceId = null,
-            string? direction = null)
+            string? direction = null,
+            bool isManual = false,
+            string? note = null,
+            string? editedBy = null)
         {
             using var connection = _db.Open();
             using var cmd = connection.CreateCommand();
             cmd.CommandText = @"
-                INSERT INTO AccessLogs (CardUid, AccessTime, IsGranted, Reason, UserId, DeviceId, Direction)
-                VALUES (@uid, @time, @granted, @reason, @userId, @deviceId, @direction)";
+                INSERT INTO AccessLogs (CardUid, AccessTime, IsGranted, Reason, UserId, DeviceId, Direction, IsManual, Note, EditedBy)
+                VALUES (@uid, @time, @granted, @reason, @userId, @deviceId, @direction, @manual, @note, @editedBy);
+                SELECT last_insert_rowid();";
+            cmd.Parameters.AddWithValue("@manual", isManual ? 1 : 0);
+            cmd.Parameters.AddWithValue("@note", DbValues.OrNull(note));
+            cmd.Parameters.AddWithValue("@editedBy", DbValues.OrNull(editedBy));
             cmd.Parameters.AddWithValue("@uid", cardUid);
             // CURRENT_TIMESTAMP ile aynı biçim (UTC, "yyyy-MM-dd HH:mm:ss")
             cmd.Parameters.AddWithValue("@time", DbValues.FromUtc(accessTimeUtc));
@@ -87,7 +99,45 @@ namespace CardReaderAPI.Features.Logs
             cmd.Parameters.AddWithValue("@userId", DbValues.OrNull(userId));
             cmd.Parameters.AddWithValue("@deviceId", DbValues.OrNull(deviceId));
             cmd.Parameters.AddWithValue("@direction", DbValues.OrNull(direction));
-            cmd.ExecuteNonQuery();
+            return Convert.ToInt64(cmd.ExecuteScalar());
+        }
+
+        public LogRecord? Find(long logId)
+        {
+            using var connection = _db.Open();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT LogId, CardUid, UserId, AccessTime, IsGranted, Direction, IsManual FROM AccessLogs WHERE LogId = @id";
+            cmd.Parameters.AddWithValue("@id", logId);
+            using var reader = cmd.ExecuteReader();
+            return reader.Read()
+                ? new LogRecord(reader.GetInt64(0), reader.GetString(1), DbValues.ReadNullableLong(reader, 2), DbValues.ReadUtc(reader, 3),
+                    reader.GetInt64(4) == 1, DbValues.ReadNullableString(reader, 5), reader.GetInt64(6) == 1)
+                : null;
+        }
+
+        // Elle düzeltme: zaman, yön ve not değişir; kayıt "elle düzeltildi" olarak işaretlenir
+        public int UpdateManual(long logId, DateTimeOffset accessTimeUtc, string? direction, string? note, string? editedBy)
+        {
+            using var connection = _db.Open();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = @"
+                UPDATE AccessLogs SET AccessTime = @time, Direction = @direction, Note = @note, EditedBy = @editedBy, IsManual = 1
+                WHERE LogId = @id";
+            cmd.Parameters.AddWithValue("@time", DbValues.FromUtc(accessTimeUtc));
+            cmd.Parameters.AddWithValue("@direction", DbValues.OrNull(direction));
+            cmd.Parameters.AddWithValue("@note", DbValues.OrNull(note));
+            cmd.Parameters.AddWithValue("@editedBy", DbValues.OrNull(editedBy));
+            cmd.Parameters.AddWithValue("@id", logId);
+            return cmd.ExecuteNonQuery();
+        }
+
+        public int Delete(long logId)
+        {
+            using var connection = _db.Open();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "DELETE FROM AccessLogs WHERE LogId = @id";
+            cmd.Parameters.AddWithValue("@id", logId);
+            return cmd.ExecuteNonQuery();
         }
 
         // Tüm loglar (en yeni en üstte). Büyük tablolarda Query tercih edilmeli.
@@ -265,7 +315,10 @@ namespace CardReaderAPI.Features.Logs
 
             return new AccessLogItem(uid, accessTime, granted, reason, fullName,
                 DbValues.ReadNullableString(reader, 6),
-                DbValues.ReadNullableString(reader, 7));
+                DbValues.ReadNullableString(reader, 7),
+                reader.GetInt64(8),
+                reader.GetInt64(9) == 1,
+                DbValues.ReadNullableString(reader, 10));
         }
     }
 }

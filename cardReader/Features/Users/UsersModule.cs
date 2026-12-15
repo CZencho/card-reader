@@ -22,7 +22,7 @@ namespace CardReaderAPI.Features.Users
             api.MapGet("/users", (UserRepository users) => Results.Ok(users.GetAll()));
 
             // Yeni kullanıcı kaydı
-            api.MapPost("/users", (UserRequest newUser, UserRepository users, GroupRepository groups) =>
+            api.MapPost("/users", (UserRequest newUser, UserRepository users, GroupRepository groups, TimeProvider time) =>
             {
                 if (string.IsNullOrWhiteSpace(newUser.CardUid))
                 {
@@ -35,7 +35,7 @@ namespace CardReaderAPI.Features.Users
 
                 try
                 {
-                    users.Add(newUser);
+                    users.Add(newUser, time.GetUtcNow());
                     return Results.Ok(new { success = true, message = "Kullanici basariyla kaydedildi." });
                 }
                 catch (Exception ex)

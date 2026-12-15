@@ -8,6 +8,8 @@ namespace CardReaderAPI.Features.Users
         public string FullName => $"{FirstName} {LastName}";
     }
 
+    public sealed record ReportUser(long UserId, string Name, string CardUid, bool IsActive, long? GroupId, DateTime? CreatedUtc);
+
     // Panele gönderilen kullanıcı satırı (JSON: firstName, lastName, cardUid, isActive, validUntil, groupId, hasPhoto)
     public sealed record UserListItem(string FirstName, string LastName, string CardUid, bool IsActive, DateOnly? ValidUntil, long? GroupId, bool HasPhoto);
 
@@ -39,6 +41,27 @@ namespace CardReaderAPI.Features.Users
                 reader.GetInt64(4) == 1,
                 DbValues.ReadDate(reader, 5),
                 DbValues.ReadNullableLong(reader, 6));
+        }
+
+        // Puantaj (devamsızlık) için kullanıcılar
+        public List<ReportUser> GetForReport()
+        {
+            var users = new List<ReportUser>();
+            using var connection = _db.Open();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT UserId, FirstName || ' ' || LastName, CardUid, IsActive, GroupId, CreatedUtc FROM Users";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                users.Add(new ReportUser(
+                    reader.GetInt64(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetInt64(3) == 1,
+                    DbValues.ReadNullableLong(reader, 4),
+                    DbValues.ReadNullableUtc(reader, 5)));
+            }
+            return users;
         }
 
         // Çevrimdışı beyaz liste için tüm aktif kullanıcılar
@@ -89,13 +112,14 @@ namespace CardReaderAPI.Features.Users
         }
 
         // Aynı UID tekrar eklenirse SqliteException fırlatır (UNIQUE kısıtı)
-        public void Add(UserRequest user)
+        public void Add(UserRequest user, DateTimeOffset? nowUtc = null)
         {
             using var connection = _db.Open();
             using var cmd = connection.CreateCommand();
             cmd.CommandText = @"
-                INSERT INTO Users (FirstName, LastName, CardUid, IsActive, ValidUntil, GroupId)
-                VALUES (@firstName, @lastName, @uid, @active, @validUntil, @groupId)";
+                INSERT INTO Users (FirstName, LastName, CardUid, IsActive, ValidUntil, GroupId, CreatedUtc)
+                VALUES (@firstName, @lastName, @uid, @active, @validUntil, @groupId, @created)";
+            cmd.Parameters.AddWithValue("@created", DbValues.FromUtc(nowUtc ?? DateTimeOffset.UtcNow));
             cmd.Parameters.AddWithValue("@firstName", user.FirstName);
             cmd.Parameters.AddWithValue("@lastName", user.LastName);
             cmd.Parameters.AddWithValue("@uid", user.CardUid);
@@ -132,9 +156,11 @@ namespace CardReaderAPI.Features.Users
         {
             using var connection = _db.Open();
 
-            // Kullanıcının fotoğrafı da silinir
+            // Kullanıcının fotoğrafı ve izinleri de silinir
             using var photo = connection.CreateCommand();
-            photo.CommandText = "DELETE FROM UserPhotos WHERE UserId IN (SELECT UserId FROM Users WHERE CardUid = @uid)";
+            photo.CommandText = @"
+                DELETE FROM UserPhotos WHERE UserId IN (SELECT UserId FROM Users WHERE CardUid = @uid);
+                DELETE FROM Leaves WHERE UserId IN (SELECT UserId FROM Users WHERE CardUid = @uid);";
             photo.Parameters.AddWithValue("@uid", cardUid);
             photo.ExecuteNonQuery();
 

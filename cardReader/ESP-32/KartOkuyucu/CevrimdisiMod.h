@@ -1,42 +1,76 @@
 // Çevrimdışı mod: sunucuya ulaşılamadığında cihaz, sunucudan daha önce indirdiği yetkili kart
-// listesine göre karar verir. Bu kararlar RAM'de sıraya alınır ve bağlantı gelince sunucuya gönderilir.
+// listesine göre karar verir. Kararlar kalıcı hafızaya yazılır (elektrik kesilse de kaybolmaz)
+// ve bağlantı gelince sunucuya gönderilir.
 // Çevrimdışıyken mesai saati ve tatil kuralları uygulanmaz; yalnızca aktif ve süresi geçmemiş kartlar geçer.
-// Liste cihaz anahtarı gerektirir; anahtarsız cihazda çevrimdışı modda tüm kartlar reddedilir.
+// Liste ve gönderim cihaz anahtarı gerektirir.
+//
+// Kayıt zamanı: cihaz saati sunucudan ayarlandıysa gerçek zaman (Unix saniyesi) saklanır.
+// Saat bilinmiyorsa (cihaz sunucuya hiç ulaşamadan yeniden başladıysa) kayıt "saat belirsiz" olarak gönderilir.
 #pragma once
 
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <Preferences.h>
+#include <time.h>
 #include "Ayarlar.h"
 #include "KurulumPortali.h"
 #include "SunucuIstemcisi.h"
 
+// Kalıcı hafızaya olduğu gibi yazılan sabit boyutlu kayıt
 struct CevrimdisiKayit {
-  String uid;
-  bool onay;
-  unsigned long zamanMs;
+  char uid[24];
+  uint8_t onay;
+  uint32_t zaman;      // Unix saniyesi; 0 = bilinmiyor
+  uint32_t milisaniye; // millis() değeri (aynı çalışma oturumunda yaş hesabı için)
+  uint32_t oturum;     // Kaydın alındığı açılış numarası
 };
 
 String beyazListe = "\n";   // "\nUID1\nUID2\n" biçiminde; arama kolay olsun diye başı ve sonu satır sonu
 CevrimdisiKayit kuyruk[CEVRIMDISI_KUYRUK_BOYUTU];
 int kuyrukAdedi = 0;
+uint32_t oturumNumarasi = 0;
 unsigned long sonListeGuncelleme = 0;
 unsigned long sonKuyrukDenemesi = 0;
 bool listeHicGuncellenmedi = true;
 
-// Önceki çalışmadan kalan listeyi kalıcı hafızadan okur (elektrik kesilip sunucu kapalıysa da çalışsın)
-void beyazListeyiYukle() {
-  ayarlar.begin("kartokuyucu", true);
-  size_t boyut = ayarlar.getBytesLength("wl");
-  if (boyut > 0) {
-    char* tampon = new char[boyut + 1];
-    ayarlar.getBytes("wl", tampon, boyut);
-    tampon[boyut] = '\0';
+void kuyruguKaydet() {
+  ayarlar.begin("kartokuyucu", false);
+  if (kuyrukAdedi == 0) {
+    ayarlar.remove("q");
+  } else {
+    ayarlar.putBytes("q", kuyruk, sizeof(CevrimdisiKayit) * kuyrukAdedi);
+  }
+  ayarlar.end();
+}
+
+// Açılışta: açılış numarasını artırır, bekleyen kayıtları ve kart listesini kalıcı hafızadan okur
+void cevrimdisiModuBaslat() {
+  ayarlar.begin("kartokuyucu", false);
+  oturumNumarasi = ayarlar.getUInt("boot", 0) + 1;
+  ayarlar.putUInt("boot", oturumNumarasi);
+
+  size_t kuyrukBoyutu = ayarlar.getBytesLength("q");
+  if (kuyrukBoyutu > 0 && kuyrukBoyutu % sizeof(CevrimdisiKayit) == 0) {
+    int adet = (int)(kuyrukBoyutu / sizeof(CevrimdisiKayit));
+    kuyrukAdedi = adet < CEVRIMDISI_KUYRUK_BOYUTU ? adet : CEVRIMDISI_KUYRUK_BOYUTU;
+    ayarlar.getBytes("q", kuyruk, sizeof(CevrimdisiKayit) * kuyrukAdedi);
+  }
+
+  size_t listeBoyutu = ayarlar.getBytesLength("wl");
+  if (listeBoyutu > 0) {
+    char* tampon = new char[listeBoyutu + 1];
+    ayarlar.getBytes("wl", tampon, listeBoyutu);
+    tampon[listeBoyutu] = '\0';
     beyazListe = String("\n") + String(tampon) + String("\n");
     delete[] tampon;
   }
   ayarlar.end();
-  Serial.print("[OFFLINE] Kayitli yetkili kart listesi yuklendi, boyut: ");
+
+  Serial.print("[OFFLINE] Acilis no: ");
+  Serial.print(oturumNumarasi);
+  Serial.print("  Bekleyen cevrimdisi kayit: ");
+  Serial.print(kuyrukAdedi);
+  Serial.print("  Kart listesi boyutu: ");
   Serial.println(beyazListe.length());
 }
 
@@ -47,8 +81,12 @@ void beyazListeyiGuncelle() {
 
   HTTPClient http;
   istekHazirla(http, sunucuKokAdresi() + "/api/device/whitelist");
+  const char* basliklar[] = {"X-Server-Time"};
+  http.collectHeaders(basliklar, 1);
   int kod = http.GET();
   if (kod == HTTP_CODE_OK) {
+    saatiAyarla(atol(http.header("X-Server-Time").c_str()));
+
     String liste = http.getString();
     liste.trim();
     beyazListe = String("\n") + liste + String("\n");
@@ -66,7 +104,7 @@ void beyazListeyiGuncelle() {
   http.end();
 }
 
-// Listeye göre karar verir ve kararı gönderilmek üzere sıraya alır
+// Listeye göre karar verir ve kararı kalıcı kuyruğa yazar
 bool cevrimdisiKararVer(const String& uid) {
   bool onay = beyazListe.indexOf(String("\n") + uid + String("\n")) >= 0;
 
@@ -75,13 +113,20 @@ bool cevrimdisiKararVer(const String& uid) {
     for (int i = 1; i < CEVRIMDISI_KUYRUK_BOYUTU; i++) kuyruk[i - 1] = kuyruk[i];
     kuyrukAdedi = CEVRIMDISI_KUYRUK_BOYUTU - 1;
   }
-  kuyruk[kuyrukAdedi].uid = uid;
-  kuyruk[kuyrukAdedi].onay = onay;
-  kuyruk[kuyrukAdedi].zamanMs = millis();
+
+  CevrimdisiKayit& kayit = kuyruk[kuyrukAdedi];
+  memset(&kayit, 0, sizeof(kayit));
+  strncpy(kayit.uid, uid.c_str(), sizeof(kayit.uid) - 1);
+  kayit.onay = onay ? 1 : 0;
+  kayit.zaman = saatAyarli() ? (uint32_t)time(nullptr) : 0;
+  kayit.milisaniye = millis();
+  kayit.oturum = oturumNumarasi;
   kuyrukAdedi++;
+  kuyruguKaydet();
 
   Serial.print("[OFFLINE] Cevrimdisi karar: ");
   Serial.print(onay ? "ONAY" : "RET");
+  Serial.print(saatAyarli() ? "" : " (saat bilinmiyor)");
   Serial.print("  Bekleyen kayit: ");
   Serial.println(kuyrukAdedi);
   return onay;
@@ -96,9 +141,17 @@ void kuyruguGonder() {
   String govde = "[";
   unsigned long simdi = millis();
   for (int i = 0; i < kuyrukAdedi; i++) {
+    const CevrimdisiKayit& k = kuyruk[i];
     if (i > 0) govde += ",";
-    govde += "{\"cardUid\":\"" + kuyruk[i].uid + "\",\"granted\":" + (kuyruk[i].onay ? "true" : "false") +
-             ",\"ageSeconds\":" + String((simdi - kuyruk[i].zamanMs) / 1000) + "}";
+    govde += "{\"cardUid\":\"" + String(k.uid) + "\",\"granted\":" + (k.onay ? "true" : "false");
+    if (k.zaman > 0) {
+      govde += ",\"timestamp\":" + String((unsigned long)k.zaman);
+    } else if (k.oturum == oturumNumarasi) {
+      govde += ",\"ageSeconds\":" + String((simdi - k.milisaniye) / 1000);
+    } else {
+      govde += ",\"timeUnknown\":true";
+    }
+    govde += "}";
   }
   govde += "]";
 
@@ -112,6 +165,7 @@ void kuyruguGonder() {
     Serial.print("[OFFLINE] Cevrimdisi kayitlar gonderildi: ");
     Serial.println(kuyrukAdedi);
     kuyrukAdedi = 0;
+    kuyruguKaydet();
   }
 }
 

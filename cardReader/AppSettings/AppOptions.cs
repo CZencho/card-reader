@@ -80,5 +80,41 @@ namespace CardReaderAPI.AppSettings
 
         // Mesai başlangıcından sonra bu kadar dakikaya kadar gelenler geç sayılmaz
         public int LateToleranceMinutes { get; set; } = 15;
+
+        // Grubu olmayan kullanıcıların çalışma günleri (1 = Pazartesi ... 7 = Pazar), devamsızlık hesabı için
+        public string WorkDays { get; set; } = "1,2,3,4,5";
+
+        public int[] WorkDayNumbers => WorkDays
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(d => int.TryParse(d, out var n) ? n : 0)
+            .Where(n => n is >= 1 and <= 7)
+            .ToArray();
+    }
+
+    // E-posta (appsettings.json -> "Email"). Aylık puantaj raporu Excel eki olarak gönderilir.
+    public sealed class EmailOptions
+    {
+        public const string SectionName = "Email";
+
+        public bool Enabled { get; set; }
+        public string Host { get; set; } = string.Empty;
+        public int Port { get; set; } = 587;
+        public bool UseSsl { get; set; } = true;
+        public string Username { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+        public string From { get; set; } = string.Empty;
+
+        // Alıcılar, virgülle ayrılmış
+        public string To { get; set; } = string.Empty;
+
+        // Her ayın bu gününde, bu saatten sonra bir önceki ayın raporu gönderilir
+        public bool MonthlyReport { get; set; } = true;
+        public int MonthlyReportDay { get; set; } = 1;
+        public TimeSpan SendAt { get; set; } = new TimeSpan(8, 0, 0);
+
+        public string[] Recipients => To
+            .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        public bool IsConfigured => Enabled && !string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(From) && Recipients.Length > 0;
     }
 }

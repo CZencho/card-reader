@@ -4,6 +4,8 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
+#include <sys/time.h>
+#include <time.h>
 #include "Ayarlar.h"
 #include "KurulumPortali.h"
 
@@ -19,6 +21,23 @@ struct DogrulamaSonucu {
   String mesaj;
   String isim;
 };
+
+// --- Cihaz saati ---
+// Cihazda pil destekli saat yok. Sunucu her cevapta kendi saatini (Unix saniyesi) gönderir;
+// cihaz saatini buna göre ayarlar. Böylece çevrimdışı kayıtlar gerçek zamanla saklanır.
+const time_t GECERLI_SAAT_ALT_SINIRI = 1700000000;   // 2023: bundan küçükse saat ayarlanmamış demektir
+
+bool saatAyarli() {
+  return time(nullptr) > GECERLI_SAAT_ALT_SINIRI;
+}
+
+void saatiAyarla(long long unixSaniye) {
+  if (unixSaniye <= GECERLI_SAAT_ALT_SINIRI) return;
+  struct timeval tv;
+  tv.tv_sec = (time_t)unixSaniye;
+  tv.tv_usec = 0;
+  settimeofday(&tv, nullptr);
+}
 
 // "http://192.168.1.10:5000/api/access" -> "http://192.168.1.10:5000"
 String sunucuKokAdresi() {
@@ -79,6 +98,7 @@ DogrulamaSonucu kartDogrula(const String& uid) {
       sonuc.durum = onay ? DOGRULAMA_ONAY : DOGRULAMA_RET;
       sonuc.mesaj = String(gelenJson["message"] | "");
       sonuc.isim = String(gelenJson["userName"] | "");
+      saatiAyarla(gelenJson["serverTime"] | 0L);
     } else {
       Serial.println("[ERROR] JSON parse islemi basarisiz.");
       sonuc.durum = DOGRULAMA_RET;
