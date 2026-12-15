@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Puantaj Raporu</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        .container { max-width: 1100px; }
+        h2 { color: #333; margin-top: 0; }
+        h3 { color: #333; margin: 30px 0 10px; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+        th, td { padding: 10px 12px; border-bottom: 1px solid #ddd; text-align: left; }
+        th { background: #f8f9fa; }
+        button { border: none; border-radius: 4px; cursor: pointer; font-weight: bold; padding: 9px 18px; color: #fff; }
+        .filter-panel { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: #f8f9fa; padding: 15px; border-radius: 8px; border: 1px solid #ddd; }
+        .filter-panel label { font-weight: bold; color: #555; display: inline-flex; align-items: center; gap: 6px; }
+        .filter-input { padding: 7px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+        .hint { color: #777; font-size: 13px; margin: 10px 0 0; }
+        .late { color: #dc3545; font-weight: bold; }
+        .on-time { color: #28a745; font-weight: bold; }
+        .empty { text-align: center; color: #777; }
+        #reportError { color: #dc3545; font-weight: bold; display: none; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>Puantaj Raporu</h2>
+
+        <div class="filter-panel">
+            <label>Başlangıç <input type="date" id="fromDate" class="filter-input"></label>
+            <label>Bitiş <input type="date" id="toDate" class="filter-input"></label>
+            <button id="loadReportBtn" style="background: #007bff;">Raporu Getir</button>
+            <input type="text" id="reportSearch" class="filter-input" placeholder="İsim veya UID Ara..." style="width: 180px;">
+            <button id="exportReportBtn" style="background: #28a745; margin-left: auto;">Günlük Tablo (CSV)</button>
+        </div>
+        <p class="hint">Tek okuyucu olduğu için <strong>giriş</strong> günün ilk onaylı okutması, <strong>çıkış</strong> son onaylı okutma olarak alınır. Gece yarısını aşan mesailerde gece okutmaları bir önceki güne yazılır.</p>
+        <p id="reportError"></p>
+
+        <h3>Kişi Bazında Özet</h3>
+        <table>
+            <thead><tr><th>Kişi</th><th>UID</th><th>Gelinen Gün</th><th>Toplam Süre</th><th>Geç Kalınan Gün</th></tr></thead>
+            <tbody id="summaryBody"></tbody>
+        </table>
+
+        <h3>Günlük Döküm</h3>
+        <table>
+            <thead><tr><th>Tarih</th><th>Kişi</th><th>Giriş</th><th>Çıkış</th><th>Süre</th><th>Okutma</th><th>Durum</th></tr></thead>
+            <tbody id="rowsBody"></tbody>
+        </table>
+    </div>
+
+    <script type="module" src="js/pages/reports.js"></script>
+</body>
+</html>

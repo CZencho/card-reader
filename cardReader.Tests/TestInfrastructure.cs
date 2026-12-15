@@ -30,6 +30,11 @@ namespace CardReader.Tests
         {
             _utcNow = new DateTimeOffset(2026, 1, 15, hour, minute, second, TimeSpan.Zero);
         }
+
+        public void Set(int year, int month, int day, int hour, int minute = 0)
+        {
+            _utcNow = new DateTimeOffset(year, month, day, hour, minute, 0, TimeSpan.Zero);
+        }
     }
 
     // Her test için ayrı, geçici bir SQLite veritabanıyla uygulamayı başlatır
@@ -40,6 +45,9 @@ namespace CardReader.Tests
         public string DbPath { get; } = Path.Combine(Path.GetTempPath(), $"cardreader-test-{Guid.NewGuid():N}.sqlite");
         public string BackupFolder { get; } = Path.Combine(Path.GetTempPath(), $"cardreader-backups-{Guid.NewGuid():N}");
         public FixedTimeProvider Time { get; } = new(new DateTimeOffset(2026, 1, 15, 12, 0, 0, TimeSpan.Zero));
+
+        // Testin kendi servis değişiklikleri (ör. sahte HTTP istemcisi). İlk istekten önce atanmalı.
+        public Action<IServiceCollection>? ExtraServices { get; init; }
 
         public CardReaderFactory() : this(new Dictionary<string, string?>())
         {
@@ -64,6 +72,7 @@ namespace CardReader.Tests
             {
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(Time);
+                ExtraServices?.Invoke(services);
             });
         }
 
@@ -81,6 +90,32 @@ namespace CardReader.Tests
             var token = await client.LoginAsync(pin);
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
             return client;
+        }
+    }
+
+    // Dışarıya giden HTTP isteklerini yakalar (Telegram testleri için)
+    public sealed class CapturingHttpHandler : HttpMessageHandler
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<(string Url, string Body)> Requests { get; } = new();
+        public System.Net.HttpStatusCode Status { get; set; } = System.Net.HttpStatusCode.OK;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+            Requests.Enqueue((request.RequestUri!.ToString(), body));
+            return new HttpResponseMessage(Status) { Content = new StringContent("{\"ok\":true}") };
+        }
+
+        // Arka planda gönderilen mesajları bekler
+        public async Task<bool> WaitForCountAsync(int count, int timeoutMs = 5000)
+        {
+            var waited = 0;
+            while (Requests.Count < count && waited < timeoutMs)
+            {
+                await Task.Delay(50);
+                waited += 50;
+            }
+            return Requests.Count >= count;
         }
     }
 

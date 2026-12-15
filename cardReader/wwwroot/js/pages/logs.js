@@ -4,6 +4,9 @@ import { initAuth } from '../auth.js';
 import { escapeHtml, formatDateTime, localDateKey, parseTurkishDate } from '../format.js';
 import { downloadLogsCsv } from '../csv.js';
 import { createUserModal } from '../userModal.js';
+import { renderShell } from '../shell.js';
+
+renderShell('index.html');
 
 const $ = (id) => document.getElementById(id);
 const ROWS_PER_PAGE = 15;

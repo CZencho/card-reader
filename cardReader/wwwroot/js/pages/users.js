@@ -3,6 +3,9 @@ import { api } from '../api.js';
 import { initAuth } from '../auth.js';
 import { escapeHtml } from '../format.js';
 import { createUserModal } from '../userModal.js';
+import { renderShell } from '../shell.js';
+
+renderShell('users.html');
 
 const $ = (id) => document.getElementById(id);
 const POLL_MS = 3000;
@@ -40,11 +43,13 @@ function renderUsersTable() {
     $('usersBody').innerHTML = filtered.map((u) => {
         const uid = escapeHtml(u.CardUid);
         const fullName = escapeHtml(`${u.FirstName} ${u.LastName}`.trim());
-        return `<tr data-uid="${uid}" data-name="${fullName}">
+        return `<tr data-uid="${uid}" data-name="${fullName}"${u.IsActive ? '' : ' class="inactive"'}>
             <td style="text-align: center;"><input type="checkbox" class="user-chk" value="${uid}"></td>
             <td><input type="text" value="${escapeHtml(u.FirstName)}" class="fn-input"></td>
             <td><input type="text" value="${escapeHtml(u.LastName)}" class="ln-input"></td>
             <td><input type="text" value="${uid}" class="uid-input"></td>
+            <td style="text-align: center;"><input type="checkbox" class="active-input"${u.IsActive ? ' checked' : ''}></td>
+            <td><input type="date" class="valid-until-input" value="${escapeHtml(u.ValidUntil || '')}"></td>
             <td style="white-space: nowrap;">
                 <div style="display: flex; gap: 5px;">
                     <button style="background:#17a2b8;" data-action="inspect">İncele</button>
@@ -62,6 +67,8 @@ async function saveRow(row) {
         FirstName: row.querySelector('.fn-input').value,
         LastName: row.querySelector('.ln-input').value,
         CardUid: row.querySelector('.uid-input').value,
+        IsActive: row.querySelector('.active-input').checked,
+        ValidUntil: row.querySelector('.valid-until-input').value || null,
     };
     try {
         await api.updateUser(oldUid, updated);

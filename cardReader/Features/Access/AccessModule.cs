@@ -1,3 +1,4 @@
+using CardReaderAPI.Features.Access.Events;
 using CardReaderAPI.Features.Access.Rules;
 using CardReaderAPI.Models;
 
@@ -9,8 +10,14 @@ namespace CardReaderAPI.Features.Access
         public static IServiceCollection AddAccessFeature(this IServiceCollection services)
         {
             services.AddSingleton<IAccessRule, CardRegisteredRule>();
+            services.AddSingleton<IAccessRule, UserActiveRule>();
+            services.AddSingleton<IAccessRule, CardExpiryRule>();
             services.AddSingleton<IAccessRule, WorkingHoursRule>();
             services.AddSingleton<AccessService>();
+
+            // Karar olayları arka planda dinleyicilere (bildirim vb.) dağıtılır
+            services.AddSingleton<AccessEventQueue>();
+            services.AddHostedService<AccessEventDispatcher>();
             return services;
         }
 

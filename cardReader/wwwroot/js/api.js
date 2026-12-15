@@ -77,6 +77,8 @@ function normalizeUser(u) {
         FirstName: u.FirstName || u.firstName || '',
         LastName: u.LastName || u.lastName || '',
         CardUid: u.CardUid || u.cardUid || '',
+        IsActive: (u.IsActive ?? u.isActive) !== false,
+        ValidUntil: u.ValidUntil || u.validUntil || null,
     };
 }
 
@@ -93,4 +95,14 @@ export const api = {
     createUser: (user) => request('/api/users', { method: 'POST', body: user }),
     updateUser: (oldUid, user) => request(`/api/users/${encodeURIComponent(oldUid)}`, { method: 'PUT', body: user }),
     deleteUser: (uid) => request(`/api/users/${encodeURIComponent(uid)}`, { method: 'DELETE' }),
+
+    getHolidays: () => request('/api/holidays'),
+    saveHoliday: (date, name) => request('/api/holidays', { method: 'POST', body: { date, name } }),
+    deleteHoliday: (date) => request(`/api/holidays/${encodeURIComponent(date)}`, { method: 'DELETE' }),
+
+    getNotificationStatus: () => request('/api/notifications/status'),
+    sendTestNotification: () => request('/api/notifications/test', { method: 'POST' }),
+
+    // from/to: "YYYY-MM-DD"
+    getAttendance: (from, to) => request(`/api/reports/attendance?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
 };

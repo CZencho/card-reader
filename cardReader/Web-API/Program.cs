@@ -1,6 +1,9 @@
 using CardReaderAPI.Features.Access;
 using CardReaderAPI.Features.Auth;
+using CardReaderAPI.Features.Holidays;
 using CardReaderAPI.Features.Logs;
+using CardReaderAPI.Features.Notifications;
+using CardReaderAPI.Features.Reports;
 using CardReaderAPI.Features.Users;
 using CardReaderAPI.Infrastructure;
 using CardReaderAPI.AppSettings;
@@ -31,6 +34,9 @@ builder.Services.AddUsersFeature();
 builder.Services.AddLogsFeature();
 builder.Services.AddAccessFeature();
 builder.Services.AddAuthFeature(builder.Configuration);
+builder.Services.AddHolidaysFeature();
+builder.Services.AddNotificationsFeature(builder.Configuration);
+builder.Services.AddReportsFeature(builder.Configuration);
 
 var app = builder.Build();
 
@@ -55,6 +61,9 @@ app.MapAuthEndpoints();
 var admin = app.MapGroup("/api").RequireAuthorization();
 admin.MapUserEndpoints();
 admin.MapLogEndpoints();
+admin.MapHolidayEndpoints();
+admin.MapNotificationEndpoints();
+admin.MapReportEndpoints();
 
 app.Run();
 

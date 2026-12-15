@@ -3,32 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <title>Kullanıcı Yönetimi</title>
+    <link rel="stylesheet" href="css/common.css">
     <style>
-        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f7f6; margin: 0; }
-        nav { background: #343a40; padding: 15px; text-align: center; }
-        nav a { color: #fff; margin: 0 15px; text-decoration: none; font-weight: bold; }
-        .container { max-width: 1050px; margin: 30px auto; background: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .container { max-width: 1150px; }
         input[type="text"] { width: 90%; padding: 5px; border: 1px solid #ccc; border-radius: 4px; }
         button { padding: 8px 15px; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
         table { width: 100%; border-collapse: collapse; margin-top: 10px; }
         th, td { padding: 12px; border-bottom: 1px solid #ddd; vertical-align: middle; }
-        
-        #loginOverlay {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0, 0, 0, 0.85); z-index: 9999;
-            display: flex; justify-content: center; align-items: center;
-        }
-        .login-box { background: #fff; padding: 30px; border-radius: 8px; text-align: center; width: 300px; }
-        .login-box input { width: 90%; padding: 10px; margin: 15px 0; border: 1px solid #ccc; border-radius: 4px; text-align: center; font-size: 18px; letter-spacing: 2px;}
-        .login-box button { width: 100%; background: #007bff; color: white; padding: 10px; font-size: 16px; border: none; border-radius: 4px; cursor: pointer; }
 
-        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.6); z-index: 10000; justify-content: center; align-items: center; }
-        .modal-content { background: #fff; padding: 25px; border-radius: 8px; width: 90%; max-width: 600px; max-height: 85vh; overflow-y: auto; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
-        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #007bff; padding-bottom: 10px; margin-bottom: 15px; }
-        .modal-header h3 { margin: 0; color: #333; }
-        .close-modal { background: #dc3545; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; }
-        .close-modal:hover { background: #a71d2a; }
-        
         .user-profile-section { display: flex; align-items: center; gap: 20px; margin-bottom: 20px; background: #f8f9fa; padding: 15px; border-radius: 8px; border: 1px solid #ddd; }
         .photo-container { position: relative; width: 100px; height: 100px; border-radius: 50%; overflow: hidden; border: 3px solid #007bff; background: #e9ecef; flex-shrink: 0; display: flex; justify-content: center; align-items: center; }
         .photo-container img { width: 100%; height: 100%; object-fit: cover; }
@@ -39,29 +21,12 @@
         .profile-info p { margin: 0; color: #666; font-size: 15px; font-weight: bold; }
 
         #modalLogsBody td { padding: 8px; border-bottom: 1px solid #ddd; }
-        .status-granted { color: #28a745; font-weight: bold; }
-        .status-denied { color: #dc3545; font-weight: bold; }
+        input[type="date"] { padding: 4px; border: 1px solid #ccc; border-radius: 4px; }
+        tr.inactive input[type="text"] { color: #999; text-decoration: line-through; }
     </style>
 </head>
 <body>
 
-    <div id="loginOverlay">
-        <div class="login-box">
-            <h2 style="margin-top:0; color:#333;">Sistem Girişi</h2>
-            <p style="color:#666; font-size:14px;">Panele erişmek için şifreyi giriniz.</p>
-            <input type="password" id="pinInput" placeholder="****">
-            <button id="loginButton">Giriş Yap</button>
-            <p id="pinError" style="color:red; font-size:14px; display:none;">Hatalı şifre!</p>
-        </div>
-    </div>
-
-    <nav>
-        <a href="index.html">Kayıtlar</a>
-        <a href="users.html">Denetim</a>
-        <a href="#" id="logoutLink" style="float: right; background: #dc3545; padding: 5px 15px; border-radius: 4px; margin-right: 20px;">Çıkış Yap</a>
-        <a href="#" id="changePinLink" style="float: right; background: #ffc107; color: #333; padding: 5px 15px; border-radius: 4px; margin-right: 10px; font-weight: bold;">Şifre Değiştir</a>
-    </nav>
-    
     <div class="container">
         
         <h2>Yeni Kullanıcı Ekle</h2>
@@ -90,6 +55,8 @@
                     <th>Ad</th>
                     <th>Soyad</th>
                     <th>UID</th>
+                    <th style="text-align: center;" title="Pasif kartlar (kayıp, çalıntı) reddedilir">Aktif</th>
+                    <th title="Bu günden sonra kart reddedilir. Boş: süresiz">Son Geçerlilik</th>
                     <th style="width: 200px;">İşlem</th>
                 </tr>
             </thead>
@@ -127,22 +94,6 @@
                 <thead><tr><th style="padding: 8px; border-bottom: 2px solid #ddd; text-align: left;">Tarih ve Zaman</th><th style="padding: 8px; border-bottom: 2px solid #ddd; text-align: left;">Durum</th></tr></thead>
                 <tbody id="modalLogsBody"></tbody>
             </table>
-        </div>
-    </div>
-
-    <!-- Şifre Değiştirme Modalı -->
-    <div id="pinChangeModal" class="modal-overlay">
-        <div class="modal-content" style="max-width: 400px; text-align: center;">
-            <div class="modal-header">
-                <h3>Yönetici Şifresini Değiştir</h3>
-                <button class="close-modal" id="closePinModalBtn">X</button>
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
-                <input type="password" id="oldPinInput" placeholder="Mevcut Şifre" style="padding: 10px; text-align: center; font-size: 16px; border: 1px solid #ccc; border-radius: 4px;">
-                <input type="password" id="newPinInput" placeholder="Yeni Şifre" style="padding: 10px; text-align: center; font-size: 16px; border: 1px solid #ccc; border-radius: 4px;">
-                <input type="password" id="newPinConfirmInput" placeholder="Yeni Şifre (Tekrar)" style="padding: 10px; text-align: center; font-size: 16px; border: 1px solid #ccc; border-radius: 4px;">
-                <button id="savePinBtn" style="background: #28a745; color: white; padding: 10px; font-size: 16px; margin-top: 5px;">Şifreyi Güncelle</button>
-            </div>
         </div>
     </div>
 

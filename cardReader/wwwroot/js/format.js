@@ -38,3 +38,24 @@ export function toAsciiFileName(text) {
         .replace(/ /g, '_')
         .replace(/[^A-Za-z0-9_.-]/g, '');
 }
+
+// Sunucu saatini (UTC) yerel "SS:DD" olarak gösterir
+export function formatTime(value) {
+    const d = new Date(value);
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// "YYYY-MM-DD" -> "GG/AA/YYYY"
+export function formatIsoDate(isoDate) {
+    if (!isoDate) return '';
+    const [y, m, d] = isoDate.split('-');
+    return `${d}/${m}/${y}`;
+}
+
+// 510 -> "8 sa 30 dk"
+export function formatDuration(totalMinutes) {
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    if (hours === 0) return `${minutes} dk`;
+    return minutes === 0 ? `${hours} sa` : `${hours} sa ${minutes} dk`;
+}

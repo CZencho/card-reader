@@ -5,5 +5,11 @@ namespace CardReaderAPI.Models
         public string FirstName { get; set; } = string.Empty;
         public string LastName { get; set; } = string.Empty;
         public string CardUid { get; set; } = string.Empty;
+
+        // Boş bırakılırsa: yeni kullanıcıda aktif, güncellemede mevcut değer korunur
+        public bool? IsActive { get; set; }
+
+        // Kartın son geçerli günü (dahil). Boşsa süresiz.
+        public DateOnly? ValidUntil { get; set; }
     }
 }

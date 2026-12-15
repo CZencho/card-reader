@@ -7,6 +7,9 @@ namespace CardReaderAPI.Features.Logs
     // accessTime artık UTC olarak işaretli gönderilir (sonu "Z"), tarayıcı kendi saat dilimine çevirir.
     public sealed record AccessLogItem(string CardUid, DateTime AccessTime, bool IsGranted, string Reason, string UserName);
 
+    // Puantaj hesabı için onaylanmış geçiş (kullanıcı yoksa ad alanları null)
+    public sealed record GrantedAccess(string CardUid, DateTime AccessTimeUtc, long? UserId, string? FirstName, string? LastName);
+
     public sealed class AccessLogRepository
     {
         public const string UnknownUserName = "Tanımsız";
@@ -67,6 +70,35 @@ namespace CardReaderAPI.Features.Logs
                 logs.Add(new AccessLogItem(uid, accessTime, granted, reason, fullName));
             }
             return logs;
+        }
+
+        // [fromUtc, toUtc) aralığındaki onaylanmış geçişler, eskiden yeniye
+        public List<GrantedAccess> GetGrantedBetween(DateTimeOffset fromUtc, DateTimeOffset toUtc)
+        {
+            var result = new List<GrantedAccess>();
+            using var connection = _db.Open();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = @"
+                SELECT L.CardUid, L.AccessTime, U.UserId, U.FirstName, U.LastName
+                FROM AccessLogs L
+                LEFT JOIN Users U
+                    ON U.UserId = COALESCE(L.UserId, (SELECT U2.UserId FROM Users U2 WHERE U2.CardUid = L.CardUid))
+                WHERE L.IsGranted = 1 AND L.AccessTime >= @from AND L.AccessTime < @to
+                ORDER BY L.AccessTime, L.LogId";
+            cmd.Parameters.AddWithValue("@from", DbValues.FromUtc(fromUtc));
+            cmd.Parameters.AddWithValue("@to", DbValues.FromUtc(toUtc));
+
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                result.Add(new GrantedAccess(
+                    reader.GetString(0),
+                    DbValues.ReadUtc(reader, 1),
+                    reader.IsDBNull(2) ? (long?)null : reader.GetInt64(2),
+                    reader.IsDBNull(3) ? null : reader.GetString(3),
+                    reader.IsDBNull(4) ? null : reader.GetString(4)));
+            }
+            return result;
         }
 
         public void Clear()

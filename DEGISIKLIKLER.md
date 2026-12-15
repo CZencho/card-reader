@@ -1,41 +1,30 @@
 # Değişiklikler
 
+## Sürüm 3: Yeni özellikler
+
+ESP32 firmware'i yine değişmedi. Yeni ret nedenleri cihaza `message` alanında gider; cihaz yalnızca `granted` alanına baktığı için kırmızı LED yanar.
+
+- **Pasif kart:** Denetim sayfasındaki *Aktif* kutusu kaldırılınca kart *Pasif Kart* nedeniyle reddedilir. Kişi silinmediği için geçmiş kayıtları korunur. Kayıp kartlar için kullanılır.
+- **Son geçerlilik günü:** Misafir ve stajyer kartları için. Belirtilen gün dahil geçerlidir, ertesi gün *Süresi Dolmuş* olarak reddedilir.
+- **Tatil günleri:** *Ayarlar* sayfasından eklenir. O gün kayıtlı kartlar *Tatil Günü* olarak reddedilir. Kural, Holidays modülüyle birlikte gelir.
+- **Puantaj raporu:** *Puantaj* sayfasında kişi başına günlük ilk giriş, son okutma, süre ve geç kalma gösterilir; kişi bazında özet ve CSV de var. Gece yarısını aşan mesailerde gece okutmaları önceki güne yazılır. Geç kalma toleransı `Attendance:LateToleranceMinutes` (varsayılan 15 dk).
+- **Telegram bildirimi:** Reddedilen geçişlerde mesaj gönderir. Varsayılan olarak kapalıdır; kurulum README'de anlatılıyor. Aynı kart aynı nedenle 5 dakika içinde tekrar okutulursa tek mesaj atılır. Telegram'a ulaşılamazsa cihazın cevabı etkilenmez.
+- **Olay altyapısı:** Her karar `AccessDecidedEvent` olarak arka planda dağıtılır. Yeni tepkiler (e-posta, webhook vb.) `IAccessEventHandler` yazılarak eklenir.
+- **Ortak panel iskeleti:** Menü, giriş ekranı ve şifre penceresi artık tek yerden (`js/shell.js`, `css/common.css`) geliyor. Menüye Puantaj ve Ayarlar eklendi.
+- **Veritabanı:** `Users` tablosuna `IsActive` ve `ValidUntil` sütunları, ayrıca `Holidays` tablosu ilk açılışta otomatik ekleniyor. Mevcut kullanıcılar aktif ve süresiz kalıyor.
+
+## Sürüm 2: Modüler yapı ve temel düzeltmeler
+
 Bu güncelleme sunucu ve paneli kapsar. **ESP32 firmware'i değişmedi.** Cihazın kullandığı `POST /api/access` adresi, `{ "CardUID": "..." }` isteği, `{ "granted": ..., "message": ... }` cevabı ve 5000 portu aynı.
 
-## İlk çalıştırmadan önce bilmen gerekenler
+### İlk çalıştırmadan önce bilmen gerekenler
 
 1. **Panel şifresi artık sunucuda tutuluyor.** Eski şifre tarayıcıda (`localStorage`) durduğu için taşınamadı. İlk girişte varsayılan **1234** ile gir, ardından "Şifre Değiştir"den yenisini belirle.
 2. **Tarayıcıda Ctrl+F5 yap.** Eski sayfa önbellekte kaldıysa saatler 3 saat kaymış görünebilir.
 3. **`bin/`, `obj/` ve `publish/` klasörleri arşive eklenmedi.** Eski `publish` klasöründe eski panel vardı. Yeniden yayınlamak için: `dotnet publish cardReader -c Release -o publish`
-4. **Yedek klasöründe en yeni 30 yedek tutulur**, daha eskileri silinir. Bunu `Backup:RetentionCount` ile değiştirebilirsin (`0` = hiçbirini silme).
+4. **Yedek klasöründe en yeni 30 yedek tutulur**, daha eskileri silinir. Bu sayıyı `Backup:RetentionCount` ile değiştirebilirsin (`0` = hiçbirini silme).
 
-## Çalıştırma ve test
-
-```bash
-dotnet run --project cardReader
-dotnet test cardReader.Tests
-```
-
-Testler her seferinde geçici bir veritabanı kullanır; gerçek `CardReaderDb.sqlite` dosyasına dokunmaz.
-
-## Yeni klasör yapısı
-
-```
-cardReader/
-├── Web-API/Program.cs            Uygulamayı ayağa kaldırır, modülleri bağlar
-├── Features/
-│   ├── Access/                   Kart okutma (ESP32 uç noktası) ve kural zinciri
-│   │   └── Rules/                Her kural ayrı bir sınıf
-│   ├── Users/                    Kullanıcı ekleme/listeleme/güncelleme/silme
-│   ├── Logs/                     Geçiş logları
-│   └── Auth/                     Panel girişi ve şifre değiştirme
-├── Infrastructure/               Veritabanı bağlantısı, tablo kurulumu, ayarlar, yedekleme
-├── AppSettings/                  appsettings.json bölümlerinin karşılığı olan sınıflar
-└── wwwroot/js/                   Panelin ortak JavaScript modülleri
-    └── pages/                    Her sayfaya özel kod (logs.js, users.js)
-```
-
-## Ne değişti
+### Ne değişti
 
 **Davranışı değiştirmeyenler**
 - `Program.cs` özellik modüllerine bölündü. SQL sorguları aynı; sadece repository sınıflarına taşındı.
@@ -56,42 +45,6 @@ cardReader/
 - **Takvim kütüphanesi yüklenemezse sayfa çökmüyor.** İnternet yokken tarih alanına GG/AA/YYYY elle yazılabiliyor.
 - **Panelde sunucu hataları artık kullanıcıya gösteriliyor.** Örneğin "Güncellendi!" mesajı yalnızca güncelleme gerçekten başarılı olunca çıkıyor.
 
-## Yeni bir geçiş kuralı eklemek
-
-1. `Features/Access/Rules/` içine `IAccessRule` uygulayan bir sınıf yaz:
-
-```csharp
-public sealed class WeekendRule : IAccessRule
-{
-    public int Order => 300;   // Mevcut kurallardan sonra çalışır
-
-    public RuleResult Evaluate(AccessContext context) =>
-        context.LocalNow.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday
-            ? RuleResult.Deny("Hafta Sonu")
-            : RuleResult.Pass;
-}
-```
-
-2. `Features/Access/AccessModule.cs` içinde kaydet:
-
-```csharp
-services.AddSingleton<IAccessRule, WeekendRule>();
-```
-
-Ret nedeni loga ve ESP32'ye `message` olarak gider; firmware'in değişmesi gerekmez.
-
-## Ayarlar (`Web-API/appsettings.json`)
-
-| Bölüm | Anahtar | Varsayılan | Açıklama |
-|---|---|---|---|
-| Access | WorkStart / WorkEnd | 10:00:00 / 04:00:00 | Başlangıç bitişten büyükse aralık gece yarısını aşar |
-| Backup | Folder | Backups | Yedek klasörü |
-| Backup | RunAt | 03:00:00 | Günlük yedek saati |
-| Backup | RetentionCount | 30 | Tutulacak yedek sayısı |
-| Auth | InitialPin | 1234 | Yalnızca veritabanında şifre yokken kullanılır |
-| Auth | TokenLifetimeHours | 12 | Panel oturum süresi |
-| Auth | LoginAttemptsPerMinute | 10 | IP başına giriş denemesi sınırı |
-
-## Şifreyi unutursan
+### Şifreyi unutursan
 
 Veritabanındaki `Settings` tablosundan `AdminPinHash` satırını sil ve uygulamayı yeniden başlat. Şifre `InitialPin` değerine (1234) döner.

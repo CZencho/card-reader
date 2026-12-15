@@ -35,12 +35,21 @@ namespace CardReaderAPI.Infrastructure
                     Key TEXT PRIMARY KEY,
                     Value TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS Holidays (
+                    Date TEXT PRIMARY KEY,
+                    Name TEXT NOT NULL
+                );
             ";
             command.ExecuteNonQuery();
 
             // Yeni sütunlar: kararın nedeni ve o anki kullanıcı. Eski satırlarda NULL kalır.
             AddColumnIfMissing(connection, "AccessLogs", "Reason", "TEXT");
             AddColumnIfMissing(connection, "AccessLogs", "UserId", "INTEGER");
+
+            // Kullanıcı durumu: pasif kart (kayıp/çalıntı) ve son geçerlilik günü (misafir kartı)
+            AddColumnIfMissing(connection, "Users", "IsActive", "INTEGER NOT NULL DEFAULT 1");
+            AddColumnIfMissing(connection, "Users", "ValidUntil", "TEXT");
 
             command.CommandText = @"
                 CREATE INDEX IF NOT EXISTS IX_AccessLogs_AccessTime ON AccessLogs (AccessTime);

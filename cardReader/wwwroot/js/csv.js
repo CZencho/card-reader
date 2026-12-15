@@ -1,5 +1,7 @@
-// Geçiş kayıtlarını Excel uyumlu CSV olarak indirir (noktalı virgül ayraçlı, UTF-8 BOM'lu)
+// Excel uyumlu CSV indirme (noktalı virgül ayraçlı, UTF-8 BOM'lu)
 import { formatDateTime } from './format.js';
+
+const BOM = String.fromCharCode(0xFEFF);
 
 function csvCell(value) {
     let text = String(value ?? '');
@@ -9,10 +11,11 @@ function csvCell(value) {
     return text;
 }
 
-export function downloadLogsCsv(logs, fileName) {
-    let content = '﻿UID;Kullanici;Tarih;Durum\n';
-    for (const l of logs) {
-        content += [l.cardUid, l.userName, formatDateTime(l.accessTime), l.reason].map(csvCell).join(';') + '\n';
+// headers: sütun başlıkları, rows: her biri bir dizi olan satırlar
+export function downloadCsv(headers, rows, fileName) {
+    let content = BOM + headers.map(csvCell).join(';') + '\n';
+    for (const row of rows) {
+        content += row.map(csvCell).join(';') + '\n';
     }
 
     const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
@@ -23,4 +26,13 @@ export function downloadLogsCsv(logs, fileName) {
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+// Geçiş kayıtları
+export function downloadLogsCsv(logs, fileName) {
+    downloadCsv(
+        ['UID', 'Kullanici', 'Tarih', 'Durum'],
+        logs.map((l) => [l.cardUid, l.userName, formatDateTime(l.accessTime), l.reason]),
+        fileName,
+    );
 }

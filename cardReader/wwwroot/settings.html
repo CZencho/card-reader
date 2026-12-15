@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Ayarlar</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        h2 { color: #333; margin-top: 0; }
+        section + section { margin-top: 40px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 10px 12px; border-bottom: 1px solid #ddd; text-align: left; }
+        th { background: #f8f9fa; }
+        button { border: none; border-radius: 4px; cursor: pointer; font-weight: bold; padding: 8px 16px; color: #fff; }
+        .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: #f8f9fa; padding: 15px; border-radius: 8px; border: 1px solid #ddd; }
+        .filter-input { padding: 7px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+        .hint { color: #666; font-size: 14px; line-height: 1.5; }
+        .status-pill { display: inline-block; padding: 4px 12px; border-radius: 12px; font-weight: bold; font-size: 14px; }
+        .status-on { background: #d4edda; color: #155724; }
+        .status-off { background: #f8d7da; color: #721c24; }
+        .empty { text-align: center; color: #777; }
+        code { background: #f1f3f5; padding: 1px 5px; border-radius: 3px; }
+        pre { background: #f1f3f5; padding: 12px; border-radius: 6px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <section>
+            <h2>Tatil Günleri</h2>
+            <p class="hint">Bu günlerde kayıtlı kartlarla giriş <strong>Tatil Günü</strong> nedeniyle reddedilir.</p>
+            <div class="form-row">
+                <input type="date" id="holidayDate" class="filter-input">
+                <input type="text" id="holidayName" class="filter-input" placeholder="Açıklama (ör. Cumhuriyet Bayramı)" style="flex: 1; min-width: 220px;">
+                <button id="addHolidayBtn" style="background: #007bff;">Ekle</button>
+            </div>
+            <table>
+                <thead><tr><th>Tarih</th><th>Açıklama</th><th style="width: 90px;"></th></tr></thead>
+                <tbody id="holidaysBody"></tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2>Telegram Bildirimleri</h2>
+            <p>Durum: <span id="telegramStatus" class="status-pill status-off">Yükleniyor...</span></p>
+            <p class="hint">Reddedilen geçişlerde (yetkisiz kart, mesai dışı, pasif kart vb.) Telegram'a mesaj gönderilir. Aynı kart aynı nedenle kısa sürede tekrar okutulursa tek mesaj atılır. Ayarlar sunucudaki <code>Web-API/appsettings.json</code> dosyasından yapılır:</p>
+            <pre>"Telegram": {
+  "Enabled": true,
+  "BotToken": "BotFather'dan alınan token",
+  "ChatId": "Mesajların gideceği sohbet kimliği"
+}</pre>
+            <button id="testTelegramBtn" style="background: #17a2b8;">Deneme Mesajı Gönder</button>
+        </section>
+    </div>
+
+    <script type="module" src="js/pages/settings.js"></script>
+</body>
+</html>

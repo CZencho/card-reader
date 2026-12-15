@@ -33,4 +33,30 @@ namespace CardReaderAPI.AppSettings
         public int LoginAttemptsPerMinute { get; set; } = 10;
         public int MinPinLength { get; set; } = 4;
     }
+
+    // Telegram bildirimleri (appsettings.json -> "Telegram")
+    public sealed class TelegramOptions
+    {
+        public const string SectionName = "Telegram";
+
+        public bool Enabled { get; set; }
+        public string BotToken { get; set; } = string.Empty;
+        public string ChatId { get; set; } = string.Empty;
+        public bool NotifyOnDenied { get; set; } = true;
+        public bool NotifyOnGranted { get; set; }
+
+        // Aynı kart ve aynı neden için bu süre içinde tekrar mesaj atılmaz (spam önleme)
+        public int ThrottleMinutes { get; set; } = 5;
+
+        public string ApiBaseUrl { get; set; } = "https://api.telegram.org";
+    }
+
+    // Puantaj raporu (appsettings.json -> "Attendance")
+    public sealed class AttendanceOptions
+    {
+        public const string SectionName = "Attendance";
+
+        // Mesai başlangıcından sonra bu kadar dakikaya kadar gelenler geç sayılmaz
+        public int LateToleranceMinutes { get; set; } = 15;
+    }
 }
